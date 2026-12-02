@@ -1,0 +1,31 @@
+.ip-page { max-width: 1050px; }
+.ip-header, .ip-actions { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ip-header h1, .ip-header p, .ip-card h2 { margin: 0; }
+.ip-header .page-sub { margin-top: 4px; }
+.ip-card { padding: clamp(15px, 3vw, 25px); margin-bottom: 16px; }
+.ip-card h2 { margin-bottom: 10px; font-size: 1rem; }
+.ip-card label, .ip-settings label { display: block; font-weight: 600; margin-bottom: 6px; }
+.ip-card input, .ip-card select, .ip-settings input { min-height: 43px; width: 100%; box-sizing: border-box; font: inherit; }
+.ip-card input:not([type=file]), .ip-card select, .ip-settings input { border: 1px solid #ced8e8; background: white; padding: 8px 11px; color: inherit; }
+.ip-card input[readonly] { background: #f4f7fc; }
+.ip-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ip-columns[hidden] { display: none; }
+.ip-reason { margin: 16px 0; }
+.ip-actions { justify-content: flex-end; flex-wrap: wrap; }
+.ip-secondary { background: #eef2ff; color: #344aa8; }
+.ip-card .btn:disabled { opacity: .55; cursor: default; }
+.ip-header details { position: relative; }
+.ip-header summary { cursor: pointer; color: #344aa8; padding: 7px 0; white-space: nowrap; }
+.ip-settings { position: absolute; right: 0; z-index: 1; width: min(390px, 86vw); padding: 15px; }
+.ip-settings input { margin-bottom: 12px; }
+.ip-card p, .ip-settings p { margin: 8px 0 0; }
+.ip-card p:empty, .ip-settings p:empty { display: none; }
+.ip-page [data-tone=error] { color: #b42318; }
+.ip-page [data-tone=success] { color: #137144; }
+#saved-row { display: inline-block; margin-top: 8px; color: #344aa8; }
+#saved-row[hidden] { display: none; }
+@media (max-width: 640px) {
+  .ip-columns { grid-template-columns: 1fr; gap: 10px; }
+  .ip-header { flex-wrap: wrap; }
+  .ip-settings { position: static; }
+}

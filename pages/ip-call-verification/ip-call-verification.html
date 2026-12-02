@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IP Call Verification · AD JOY PANEL</title>
+  <link rel="stylesheet" href="../../assets/css/base.css">
+  <link rel="stylesheet" href="../../assets/css/panel-theme.css">
+  <link rel="stylesheet" href="ip-call-verification.css">
+  <script defer src="https://accounts.google.com/gsi/client"></script>
+  <script type="module" src="ip-call-verification.js"></script>
+</head>
+<body>
+  <main class="page-content ip-page">
+    <header class="page-head ip-header">
+      <div>
+        <h1 class="page-title">IP Call Verification</h1>
+        <p class="page-sub">Moulvibazar-Barlekha</p>
+      </div>
+      <details id="sheet-settings">
+        <summary>Google Sheet সেটিংস</summary>
+        <div class="card ip-settings">
+          <label for="sheet-link">IP Call Verification শিটের লিংক</label>
+          <input id="sheet-link" type="url" placeholder="https://docs.google.com/spreadsheets/d/…">
+          <label for="oauth-client">Google OAuth Client ID</label>
+          <input id="oauth-client" type="text" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
+          <button id="save-settings" class="btn btn-primary" type="button">সেটিংস সেভ</button>
+          <p id="settings-feedback" role="status"></p>
+        </div>
+      </details>
+    </header>
+    <section class="card ip-card" aria-labelledby="csv-title">
+      <h2 id="csv-title"><label for="parcel-csv">পার্সেল CSV আপলোড</label></h2>
+      <input id="parcel-csv" type="file" accept=".csv,text/csv">
+      <p id="csv-feedback" class="hint" role="status">CID ও Customer Mobile Number থাকা CSV বেছে নাও।</p>
+      <div id="column-picker" class="ip-columns" hidden>
+        <div><label for="cid-column">CID কলাম</label><select id="cid-column"></select></div>
+        <div><label for="mobile-column">Customer Mobile কলাম</label><select id="mobile-column"></select></div>
+        <div><label for="status-column">Order Status কলাম</label><select id="status-column"></select></div>
+      </div>
+    </section>
+    <form id="verification" class="card ip-card">
+      <div class="ip-columns">
+        <div>
+          <label for="cid">Consignment ID</label>
+          <input id="cid" type="text" autocomplete="off" spellcheck="false" placeholder="CID লিখো বা পেস্ট করো" required>
+        </div>
+        <div>
+          <label for="mobile">Customer Mobile Number</label>
+          <input id="mobile" type="text" readonly placeholder="CSV থেকে আসবে">
+        </div>
+        <div>
+          <label for="order-status">Order Status</label>
+          <select id="order-status" required><option value="">স্ট্যাটাস বেছে নাও</option></select>
+        </div>
+      </div>
+      <p id="cid-feedback" class="hint" role="status"></p>
+      <div class="ip-reason">
+        <label for="reason">Remarks</label>
+        <select id="reason" required><option value="">রিজন বেছে নাও</option></select>
+      </div>
+      <div class="ip-actions">
+        <button id="connect" type="button" class="btn ip-secondary">Google Sheet কানেক্ট</button>
+        <button id="submit" type="submit" class="btn btn-primary" disabled>শিটে সেভ করো</button>
+      </div>
+      <p id="save-feedback" role="status"></p>
+      <a id="saved-row" target="_blank" rel="noopener noreferrer" hidden>শিটে এন্ট্রি দেখো ↗</a>
+    </form>
+  </main>
+</body>
+</html>
