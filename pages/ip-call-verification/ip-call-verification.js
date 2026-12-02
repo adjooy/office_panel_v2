@@ -8,13 +8,13 @@ const sheetFields = encodeURIComponent('sheets(properties(sheetId,title,gridProp
 const headers = ['Hub Name', 'Date', 'Consignment ID', 'Order Status', 'Customer Namber', 'In-Charge Name',
   'Remarks', 'IP Call Link', 'Validity'];
 const reasons = [
-  'Customer Call Receive koren na.',
-  'Customer er Phone bondo.',
-  'Customer Agamikal Niben',
-  'Customer Location e Nai',
-  'Customer Order koren nai boltesen.',
-  'Customer niben na parcel.',
-  'Customer er phone e call jai na.'
+  'Customer did not answer the call.',
+  'Customer’s phone is switched off.',
+  'Customer will accept the parcel tomorrow.',
+  'Customer is away from the delivery location.',
+  'Customer says they did not place the order.',
+  'Customer refused the parcel.',
+  'Call to the customer did not go through.'
 ];
 const statuses = {
   assigned_for_delivery: 'Assigned for Delivery',
@@ -46,6 +46,7 @@ const mobileInput = el('mobile');
 const cidChoice = el('cid-choice');
 const statusInput = el('order-status');
 const reasonInput = el('reason');
+const customReason = el('custom-reason');
 const connectButton = el('connect');
 const submitButton = el('submit');
 const savedRowLink = el('saved-row');
@@ -73,6 +74,7 @@ let importSequence = 0;
 
 for (const [key, label] of Object.entries(statuses)) statusInput.add(new Option(label, key));
 for (const reason of reasons) reasonInput.add(new Option(reason, reason));
+reasonInput.add(new Option('Custom', 'custom'));
 
 function feedback(id, message = '', tone = '') {
   const node = el(id);
@@ -141,18 +143,18 @@ function parseCsv(raw) {
       endRow();
       if (ch === '\r' && source[i + 1] === '\n') i++;
     } else if (closedQuote && ch !== ' ') {
-      throw new Error('CSV-তে একটি quoted field ঠিক নেই।');
+      throw new Error('The CSV contains an invalid quoted field.');
     } else if (ch === '"' && !value) {
       quoted = true;
     } else if (!closedQuote) {
       value += ch;
     }
   }
-  if (quoted) throw new Error('CSV-তে একটি quoted field অসম্পূর্ণ।');
+  if (quoted) throw new Error('The CSV contains an unclosed quoted field.');
   endRow();
-  if (rows.length < 2 || rows[0].length < 2) throw new Error('CSV-তে হেডার ও পার্সেলের ডেটা থাকতে হবে।');
+  if (rows.length < 2 || rows[0].length < 2) throw new Error('The CSV must contain a header and parcel data.');
   if (rows.slice(1).some(fields => fields.length !== rows[0].length)) {
-    throw new Error('CSV-এর কয়েকটি সারিতে হেডারের সঙ্গে কলামের সংখ্যা মিলছে না।');
+    throw new Error('Some CSV rows have a different number of columns from the header.');
   }
   return rows;
 }
@@ -163,7 +165,7 @@ function pickColumns(headerRow, mapping = {}) {
     const options = headerRow.map((name, index) => new Option(name.trim() || `Column ${index + 1}`, index));
     const matches = headerRow.map((name, index) => columnAliases[field].includes(keyOf(name)) ? index : -1)
       .filter(index => index !== -1);
-    select.replaceChildren(new Option('কলাম বেছে নাও', ''), ...options);
+    select.replaceChildren(new Option('Select Column', ''), ...options);
     const savedColumn = mapping[field];
     select.value = /^\d+$/.test(savedColumn ?? '') && Number(savedColumn) < headerRow.length
       ? savedColumn : matches.length === 1 ? String(matches[0]) : '';
@@ -177,7 +179,7 @@ function indexParcels() {
   mobileIndex = new Map();
   conflicts = new Set();
   if (!columns.cid.value || !columns.mobile.value || columns.cid.value === columns.mobile.value) {
-    feedback('csv-feedback', 'আলাদা CID ও Customer Mobile কলাম বেছে নাও।');
+    feedback('csv-feedback', 'Select separate Consignment ID and Customer Mobile columns.');
     return;
   }
   const statusColumn = columns.status.value;
@@ -198,8 +200,8 @@ function indexParcels() {
     if (!mobileIndex.has(parcel.mobile)) mobileIndex.set(parcel.mobile, []);
     mobileIndex.get(parcel.mobile).push(parcel);
   }
-  const conflictText = conflicts.size ? ` · ${conflicts.size}টি CID-তে একাধিক তথ্য আছে` : '';
-  feedback('csv-feedback', `${parcelIndex.size.toLocaleString('bn-BD')}টি CID পাওয়া গেছে${conflictText}`,
+  const conflictText = conflicts.size ? ` · ${conflicts.size} conflicting CID records` : '';
+  feedback('csv-feedback', `${parcelIndex.size.toLocaleString('en-US')} consignment IDs found${conflictText}`,
     parcelIndex.size ? 'success' : 'error');
 }
 
@@ -229,10 +231,10 @@ async function saveCsv() {
       transaction.onabort = () => reject(transaction.error);
       transaction.objectStore('csv').put(record, 'current');
     });
-    if (version === csvSaveVersion) feedback('csv-cache-feedback', `${record.name} এই ব্রাউজারে সেভ আছে।`);
+    if (version === csvSaveVersion) feedback('csv-cache-feedback', `${record.name} is saved in this browser.`);
   } catch {
     if (version === csvSaveVersion) {
-      feedback('csv-cache-feedback', 'এই ব্রাউজারে CSV সেভ করা যায়নি। এই পেজে CSV ব্যবহার করতে পারবে।', 'error');
+      feedback('csv-cache-feedback', 'This browser could not save the CSV. You can still use it on this page.', 'error');
     }
   }
 }
@@ -251,7 +253,7 @@ async function restoreCsv() {
     pickColumns(csvRows[0], saved.mapping);
     indexParcels();
     lookup();
-    feedback('csv-cache-feedback', `সেভ করা CSV লোড হয়েছে · ${csvName}`);
+    feedback('csv-cache-feedback', `Loaded saved CSV · ${csvName}`);
   } catch {
     // CSV import remains available if browser storage is unavailable.
   }
@@ -260,7 +262,7 @@ async function restoreCsv() {
 async function readFile(file) {
   const importId = ++importSequence;
   if (!file) return;
-  feedback('csv-feedback', 'CSV পড়া হচ্ছে…');
+  feedback('csv-feedback', 'Reading CSV…');
   try {
     const raw = await file.text();
     if (importId !== importSequence) return;
@@ -290,8 +292,8 @@ function lookupByCid() {
   const cid = normalizeCid(cidInput.value);
   const parcel = parcelIndex.get(cid) ?? null;
   mobileInput.value = parcel?.mobile || '';
-  const message = conflicts.has(cid) ? 'একই CID-তে ভিন্ন নম্বর বা স্ট্যাটাস পাওয়া গেছে। CSV যাচাই করো।'
-    : cid && csvRows.length && !parcel ? 'এই CID বা এর Customer Mobile Number CSV-তে পাওয়া যায়নি।' : '';
+  const message = conflicts.has(cid) ? 'This CID has conflicting mobile numbers or statuses. Check the CSV.'
+    : cid && csvRows.length && !parcel ? 'The CID or its customer mobile number was not found in the CSV.' : '';
   showMatch(parcel, message);
 }
 
@@ -301,14 +303,14 @@ function lookupByMobile(selectedCid = '') {
   const multiple = parcels.length > 1;
   el('cid-choices').hidden = !multiple;
   if (multiple) {
-    cidChoice.replaceChildren(new Option('CID বেছে নাও', ''),
+    cidChoice.replaceChildren(new Option('Select Consignment ID', ''),
       ...parcels.map(({ cid }) => new Option(cid, cid)));
   }
   const parcel = (multiple ? parcels.find(({ cid }) => cid === selectedCid) : parcels[0]) ?? null;
   cidInput.value = parcel?.cid || '';
   if (multiple) cidChoice.value = cidInput.value;
-  const message = multiple && !parcel ? 'এই নম্বরে একাধিক পার্সেল আছে। CID বেছে নাও।'
-    : mobile && csvRows.length && !parcel ? 'এই মোবাইল নম্বরটি CSV-তে পাওয়া যায়নি।' : '';
+  const message = multiple && !parcel ? 'Multiple parcels match this number. Select a consignment ID.'
+    : mobile && csvRows.length && !parcel ? 'This mobile number was not found in the CSV.' : '';
   showMatch(parcel, message, multiple ? '' : 'error');
 }
 
@@ -330,32 +332,40 @@ function connected() {
   return Boolean(access && access.expiresAt > Date.now());
 }
 
+function selectedReason() {
+  return reasonInput.value === 'custom' ? customReason.value.trim() : reasonInput.value;
+}
+
 function renderButtons() {
   for (const node of [el('parcel-csv'), ...Object.values(columns), mobileInput, cidInput, cidChoice,
     statusInput, reasonInput, el('save-settings')]) {
     node.disabled = saving;
   }
+  const isCustom = reasonInput.value === 'custom';
+  el('custom-reason-field').hidden = !isCustom;
+  customReason.required = isCustom;
+  customReason.disabled = saving || !isCustom;
   connectButton.disabled = saving || connecting || connected();
-  connectButton.textContent = connected() ? '✓ Google Sheet কানেক্টেড' : connecting ? 'কানেক্ট হচ্ছে…' : 'Google Sheet কানেক্ট';
-  submitButton.disabled = saving || connecting || !connected() || !matchingParcel || !statusInput.value || !reasonInput.value;
-  submitButton.textContent = saving ? 'সেভ হচ্ছে…' : 'শিটে সেভ করো';
+  connectButton.textContent = connected() ? '✓ Google Sheet Connected' : connecting ? 'Connecting…' : 'Connect Google Sheet';
+  submitButton.disabled = saving || connecting || !connected() || !matchingParcel || !statusInput.value || !selectedReason();
+  submitButton.textContent = saving ? 'Saving…' : 'Save to Sheet';
 }
 
 function connect() {
   if (!configured()) {
     el('sheet-settings').open = true;
-    feedback('settings-feedback', 'Google Sheet লিংক ও OAuth Client ID সেভ করো।', 'error');
+    feedback('settings-feedback', 'Save the Google Sheet URL and OAuth Client ID.', 'error');
     return;
   }
   const oauth = window.google?.accounts?.oauth2;
   if (!oauth) {
-    feedback('save-feedback', 'Google সাইন-ইন লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করো।', 'error');
+    feedback('save-feedback', 'Google sign-in failed to load. Refresh the page and try again.', 'error');
     return;
   }
   function failed() {
     window.clearTimeout(connectionTimer);
     connecting = false;
-    feedback('save-feedback', 'Google কানেক্ট হয়নি। শিটে Edit access আছে এমন অ্যাকাউন্ট দিয়ে আবার চেষ্টা করো।', 'error');
+    feedback('save-feedback', 'Google connection failed. Try again with an account that can edit the sheet.', 'error');
     renderButtons();
   }
   connecting = true;
@@ -376,8 +386,8 @@ function connect() {
         try {
           const id = spreadsheetId(settings.link);
           const meta = await sheetsRequest(id, `?fields=${sheetFields}`);
-          if (!barlekhaTab(meta)) throw new Error('এই শিটে Moulvibazar-Barlekha ট্যাব পাওয়া যায়নি।');
-          feedback('save-feedback', 'Moulvibazar-Barlekha ট্যাব কানেক্ট হয়েছে।', 'success');
+          if (!barlekhaTab(meta)) throw new Error('The Moulvibazar-Barlekha tab was not found in this spreadsheet.');
+          feedback('save-feedback', 'Connected to the Moulvibazar-Barlekha tab.', 'success');
           const currentAccess = access;
           window.setTimeout(() => {
             if (access === currentAccess) renderButtons();
@@ -408,10 +418,10 @@ async function sheetsRequest(id, path, body) {
   });
   if (response.status === 401) {
     access = null;
-    throw new Error('Google সেশন শেষ হয়েছে। আবার কানেক্ট করো।');
+    throw new Error('Your Google session expired. Reconnect to continue.');
   }
-  if (response.status === 403) throw new Error('Google অ্যাকাউন্টের শিটে Edit access ও Sheets API সেটআপ যাচাই করো।');
-  if (!response.ok) throw new Error('শিটের সঙ্গে যোগাযোগ করা যায়নি। সফলতার মেসেজ না এলে আবার চেষ্টা করো।');
+  if (response.status === 403) throw new Error('Check edit access for your Google account and confirm that the Sheets API is enabled.');
+  if (!response.ok) throw new Error('Could not reach the sheet. Try again if the save is not confirmed.');
   return response.json();
 }
 
@@ -431,80 +441,63 @@ async function saveEntry(id, entry) {
   const sheetRange = range => `ranges=${encodeURIComponent(`'${hub}'!${range}`)}`;
   const [meta, values] = await Promise.all([
     sheetsRequest(id, `?fields=${sheetFields}`),
-    sheetsRequest(id, `/values:batchGet?${sheetRange('A1:I1')}&${sheetRange('B2:C')}&valueRenderOption=UNFORMATTED_VALUE`)
+    sheetsRequest(id, `/values:batchGet?${sheetRange('A1:I1')}&${sheetRange('B2:C')}&${sheetRange('D2:G')}&valueRenderOption=UNFORMATTED_VALUE`)
   ]);
   const sheet = barlekhaTab(meta);
   const header = values.valueRanges?.[0]?.values?.[0] ?? [];
-  const rows = values.valueRanges?.[1]?.values ?? [];
+  const automaticCells = values.valueRanges?.[1]?.values ?? [];
+  const rows = values.valueRanges?.[2]?.values ?? [];
   if (!sheet || !headers.every((name, index) => header[index] === name)) {
-    throw new Error('এই শিটের Barlekha ট্যাব বা কলামগুলো মিলছে না। শিটের লিংক যাচাই করো।');
+    throw new Error('The Barlekha tab or its column headers do not match. Check the sheet URL.');
   }
   const day = dhakaDateSerial();
-  const matches = rows.flatMap(([date, cid], index) =>
-    normalizeCid(cid) === entry.cid && Math.floor(Number(date)) === day ? [index + 2] : []);
-  if (matches.length) {
-    const matchRanges = matches.map(row => sheetRange(`E${row}:G${row}`)).join('&');
-    const entries = await sheetsRequest(id, `/values:batchGet?${matchRanges}&valueRenderOption=UNFORMATTED_VALUE`);
-    const duplicate = entries.valueRanges.findIndex(({ values: match }) => {
-      const [mobile, name, reason] = match?.[0] ?? [];
-      return normalizePhone(mobile) === entry.mobile && name === inCharge && reason === entry.reason;
-    });
-    if (duplicate !== -1) return { row: matches[duplicate], duplicate: true };
-  }
-  const lastUsed = rows.findLastIndex(row => row[1]);
-  const rowIndex = lastUsed + 2;
-  if (rowIndex >= sheet.gridProperties.rowCount) {
-    throw new Error('Barlekha ট্যাবের শেষে একটি ফাঁকা সারি প্রয়োজন।');
+  const duplicate = rows.findIndex(([, mobile, name, reason], index) => {
+    const [date, cid] = automaticCells[index] ?? [];
+    return normalizeCid(cid) === entry.cid && Math.floor(Number(date)) === day &&
+      normalizePhone(mobile) === entry.mobile && name === inCharge && reason === entry.reason;
+  });
+  if (duplicate !== -1) return { row: duplicate + 2, duplicate: true };
+
+  // The sheet prepares B, C and H on its own. Find an existing unused row by its entry fields.
+  const lastUsed = rows.findLastIndex(([status, mobile, , reason]) => status || mobile || reason);
+  const row = lastUsed + 3;
+  if (row > sheet.gridProperties.rowCount) {
+    throw new Error('The Barlekha tab needs an empty row after the last entry.');
   }
 
-  // Insert and fill together so a concurrently occupied row is shifted instead of overwritten.
-  const rowRange = { sheetId: gid, startRowIndex: rowIndex, endRowIndex: rowIndex + 1 };
-  const template = {
-    sheetId: gid, startRowIndex: rowIndex + 1, endRowIndex: rowIndex + 2,
-    startColumnIndex: 0, endColumnIndex: 10
-  };
-  const destination = { ...rowRange, startColumnIndex: 0, endColumnIndex: 10 };
-  const rowValues = [hub, day, entry.cid, entry.status, entry.mobile, inCharge, entry.reason]
-    .map(value => ({ userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: value } }));
-  await sheetsRequest(id, ':batchUpdate', {
-    requests: [
-      { insertDimension: { range: { sheetId: gid, dimension: 'ROWS', startIndex: rowIndex, endIndex: rowIndex + 1 },
-        inheritFromBefore: false } },
-      { copyPaste: { source: template, destination, pasteType: 'PASTE_FORMAT' } },
-      { copyPaste: { source: template, destination, pasteType: 'PASTE_DATA_VALIDATION' } },
-      { updateCells: { start: { sheetId: gid, rowIndex, columnIndex: 0 }, rows: [{ values: rowValues }],
-        fields: 'userEnteredValue' } },
-      { updateCells: { start: { sheetId: gid, rowIndex, columnIndex: 8 },
-        rows: [{ values: [{ userEnteredValue: { stringValue: validity } }] }], fields: 'userEnteredValue' } },
-      { repeatCell: { range: { ...rowRange, startColumnIndex: 1, endColumnIndex: 2 },
-        cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'dd/MM/yyyy' } } },
-        fields: 'userEnteredFormat.numberFormat' } }
+  await sheetsRequest(id, '/values:batchUpdate', {
+    valueInputOption: 'RAW',
+    data: [
+      { range: `'${hub}'!A${row}`, values: [[hub]] },
+      { range: `'${hub}'!D${row}:G${row}`, values: [[entry.status, entry.mobile, inCharge, entry.reason]] },
+      { range: `'${hub}'!I${row}`, values: [[validity]] }
     ]
   });
-  return { row: rowIndex + 1, duplicate: false };
+  return { row, duplicate: false };
 }
 
 async function submit(event) {
   event.preventDefault();
   if (submitButton.disabled || !connected()) return;
   const id = spreadsheetId(settings.link);
-  const entry = { ...matchingParcel, status: statusInput.value, reason: reasonInput.value };
+  const entry = { ...matchingParcel, status: statusInput.value, reason: selectedReason() };
   saving = true;
   savedRowLink.hidden = true;
-  feedback('save-feedback', 'শিটে সেভ হচ্ছে…');
+  feedback('save-feedback', 'Saving to the sheet…');
   renderButtons();
   try {
     const write = () => saveEntry(id, entry);
     const result = navigator.locks ? await navigator.locks.request(`ip-call-verification:${id}`, write) : await write();
-    savedRowLink.href = `https://docs.google.com/spreadsheets/d/${id}/edit#gid=${gid}&range=C${result.row}`;
+    savedRowLink.href = `https://docs.google.com/spreadsheets/d/${id}/edit#gid=${gid}&range=G${result.row}`;
     savedRowLink.hidden = false;
-    feedback('save-feedback', result.duplicate ? 'এই এন্ট্রি আজ আগেই সেভ হয়েছে।' : 'এন্ট্রি শিটে সেভ হয়েছে।', 'success');
+    feedback('save-feedback', result.duplicate ? 'This entry was already saved today.' : 'Entry saved to Google Sheets.', 'success');
     mobileInput.value = '';
     searchBy = 'mobile';
     reasonInput.value = '';
+    customReason.value = '';
     lookup();
   } catch (error) {
-    feedback('save-feedback', error instanceof TypeError ? 'ইন্টারনেট সংযোগ যাচাই করে আবার চেষ্টা করো।' : error.message, 'error');
+    feedback('save-feedback', error instanceof TypeError ? 'Check your internet connection and try again.' : error.message, 'error');
   } finally {
     saving = false;
     renderButtons();
@@ -520,15 +513,15 @@ el('save-settings').addEventListener('click', () => {
   settings = { link: el('sheet-link').value.trim(), clientId: el('oauth-client').value.trim() };
   if (!configured()) {
     settings = previous;
-    feedback('settings-feedback', 'Google Sheet লিংক ও Web OAuth Client ID ঠিক করে দাও।', 'error');
+    feedback('settings-feedback', 'Enter a valid Google Sheet URL and Web OAuth Client ID.', 'error');
     return;
   }
   try {
     localStorage.setItem(configKey, JSON.stringify(settings));
-    feedback('settings-feedback', 'সেটিংস সেভ হয়েছে।', 'success');
+    feedback('settings-feedback', 'Settings saved.', 'success');
     el('sheet-settings').open = false;
   } catch {
-    feedback('settings-feedback', 'সেটিংস এই পেজটি খোলা থাকা পর্যন্ত থাকবে।');
+    feedback('settings-feedback', 'Settings are available until this page is closed.');
   }
   access = null;
   savedRowLink.hidden = true;
@@ -550,7 +543,11 @@ cidInput.addEventListener('input', () => {
   lookupByCid();
 });
 cidChoice.addEventListener('change', () => lookupByMobile(cidChoice.value));
-reasonInput.addEventListener('change', renderButtons);
+reasonInput.addEventListener('change', () => {
+  renderButtons();
+  if (reasonInput.value === 'custom') customReason.focus();
+});
+customReason.addEventListener('input', renderButtons);
 statusInput.addEventListener('change', renderButtons);
 connectButton.addEventListener('click', connect);
 el('verification').addEventListener('submit', submit);

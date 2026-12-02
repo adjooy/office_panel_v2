@@ -12,6 +12,7 @@
 .ip-columns[hidden] { display: none; }
 #cid-choices { margin-top: 8px; }
 .ip-reason { margin: 16px 0; }
+#custom-reason { width: 100%; box-sizing: border-box; border: 1px solid #ced8e8; background: white; padding: 8px 11px; color: inherit; font: inherit; resize: vertical; }
 .ip-actions { justify-content: flex-end; flex-wrap: wrap; }
 .ip-secondary { background: #eef2ff; color: #344aa8; }
 .ip-card .btn:disabled { opacity: .55; cursor: default; }
