@@ -54,6 +54,9 @@ try {
   // The panel also works with settings held in the current page session.
 }
 let csvRows = [];
+let csvName = '';
+let csvDatabase;
+let csvSaveVersion = 0;
 let parcelIndex = new Map();
 let conflicts = new Set();
 let access = null;
@@ -148,14 +151,16 @@ function parseCsv(raw) {
   return rows;
 }
 
-function pickColumns(headerRow) {
+function pickColumns(headerRow, mapping = {}) {
   let needsMapping = false;
   for (const [field, select] of Object.entries(columns)) {
     const options = headerRow.map((name, index) => new Option(name.trim() || `Column ${index + 1}`, index));
     const matches = headerRow.map((name, index) => columnAliases[field].includes(keyOf(name)) ? index : -1)
       .filter(index => index !== -1);
     select.replaceChildren(new Option('কলাম বেছে নাও', ''), ...options);
-    select.value = matches.length === 1 ? String(matches[0]) : '';
+    const savedColumn = mapping[field];
+    select.value = /^\d+$/.test(savedColumn ?? '') && Number(savedColumn) < headerRow.length
+      ? savedColumn : matches.length === 1 ? String(matches[0]) : '';
     if (!select.value) needsMapping = true;
   }
   el('column-picker').hidden = !needsMapping;
@@ -187,25 +192,74 @@ function indexParcels() {
     parcelIndex.size ? 'success' : 'error');
 }
 
+function openCsvDatabase() {
+  if (!csvDatabase) {
+    csvDatabase = new Promise((resolve, reject) => {
+      const request = indexedDB.open('ip-call-verification', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('csv');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  return csvDatabase;
+}
+
+async function saveCsv() {
+  if (!parcelIndex.size) return;
+  const version = ++csvSaveVersion;
+  const mapping = Object.fromEntries(Object.entries(columns).map(([key, select]) => [key, select.value]));
+  const record = { name: csvName, rows: csvRows, mapping };
+  try {
+    const database = await openCsvDatabase();
+    if (version !== csvSaveVersion) return;
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction('csv', 'readwrite');
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore('csv').put(record, 'current');
+    });
+    if (version === csvSaveVersion) feedback('csv-cache-feedback', `${record.name} এই ব্রাউজারে সেভ আছে।`);
+  } catch {
+    if (version === csvSaveVersion) {
+      feedback('csv-cache-feedback', 'এই ব্রাউজারে CSV সেভ করা যায়নি। এই পেজে CSV ব্যবহার করতে পারবে।', 'error');
+    }
+  }
+}
+
+async function restoreCsv() {
+  try {
+    const database = await openCsvDatabase();
+    const saved = await new Promise((resolve, reject) => {
+      const request = database.transaction('csv').objectStore('csv').get('current');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if (!saved?.rows?.length || csvRows.length) return;
+    csvRows = saved.rows;
+    csvName = saved.name;
+    pickColumns(csvRows[0], saved.mapping);
+    indexParcels();
+    lookup();
+    feedback('csv-cache-feedback', `সেভ করা CSV লোড হয়েছে · ${csvName}`);
+  } catch {
+    // CSV import remains available if browser storage is unavailable.
+  }
+}
+
 async function readFile(file) {
   const importId = ++importSequence;
-  csvRows = [];
-  parcelIndex.clear();
-  conflicts.clear();
-  el('column-picker').hidden = true;
-  lookup();
-  if (!file) {
-    feedback('csv-feedback', 'CID ও Customer Mobile Number থাকা CSV বেছে নাও।');
-    return;
-  }
+  if (!file) return;
   feedback('csv-feedback', 'CSV পড়া হচ্ছে…');
   try {
     const raw = await file.text();
     if (importId !== importSequence) return;
     csvRows = parseCsv(raw);
+    csvName = file.name;
     pickColumns(csvRows[0]);
     indexParcels();
     lookup();
+    if (parcelIndex.size) void saveCsv();
+    else feedback('csv-cache-feedback');
     if (parcelIndex.size && !cidInput.value) cidInput.focus();
   } catch (error) {
     if (importId !== importSequence) return;
@@ -442,6 +496,7 @@ el('parcel-csv').addEventListener('change', event => readFile(event.target.files
 for (const select of Object.values(columns)) select.addEventListener('change', () => {
   indexParcels();
   lookup();
+  void saveCsv();
 });
 cidInput.addEventListener('input', lookup);
 reasonInput.addEventListener('change', renderButtons);
@@ -449,3 +504,4 @@ statusInput.addEventListener('change', renderButtons);
 connectButton.addEventListener('click', connect);
 el('verification').addEventListener('submit', submit);
 renderButtons();
+void restoreCsv();
