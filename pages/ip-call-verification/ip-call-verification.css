@@ -10,6 +10,7 @@
 .ip-card input[readonly] { background: #f4f7fc; }
 .ip-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .ip-columns[hidden] { display: none; }
+#cid-choices { margin-top: 8px; }
 .ip-reason { margin: 16px 0; }
 .ip-actions { justify-content: flex-end; flex-wrap: wrap; }
 .ip-secondary { background: #eef2ff; color: #344aa8; }

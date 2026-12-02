@@ -41,6 +41,7 @@ const el = id => document.getElementById(id);
 const columns = { cid: el('cid-column'), mobile: el('mobile-column'), status: el('status-column') };
 const cidInput = el('cid');
 const mobileInput = el('mobile');
+const cidChoice = el('cid-choice');
 const statusInput = el('order-status');
 const reasonInput = el('reason');
 const connectButton = el('connect');
@@ -54,10 +55,15 @@ try {
   // The panel also works with settings held in the current page session.
 }
 let csvRows = [];
+let csvName = '';
+let csvDatabase;
+let csvSaveVersion = 0;
 let parcelIndex = new Map();
+let mobileIndex = new Map();
 let conflicts = new Set();
 let access = null;
 let matchingParcel = null;
+let searchBy = 'mobile';
 let saving = false;
 let connecting = false;
 let connectionTimer;
@@ -81,7 +87,8 @@ function normalizeCid(value) {
 }
 
 function normalizePhone(value) {
-  const phone = String(value ?? '').trim().replace(/[\s().-]/g, '');
+  const phone = String(value ?? '').trim().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
+    .replace(/[\s().-]/g, '');
   if (/^1\d{9}$/.test(phone)) return '0' + phone;
   if (/^(?:\+?88)01\d{9}$/.test(phone)) return phone.slice(-11);
   return /^\+?\d{7,15}$/.test(phone) ? phone : '';
@@ -148,14 +155,16 @@ function parseCsv(raw) {
   return rows;
 }
 
-function pickColumns(headerRow) {
+function pickColumns(headerRow, mapping = {}) {
   let needsMapping = false;
   for (const [field, select] of Object.entries(columns)) {
     const options = headerRow.map((name, index) => new Option(name.trim() || `Column ${index + 1}`, index));
     const matches = headerRow.map((name, index) => columnAliases[field].includes(keyOf(name)) ? index : -1)
       .filter(index => index !== -1);
     select.replaceChildren(new Option('কলাম বেছে নাও', ''), ...options);
-    select.value = matches.length === 1 ? String(matches[0]) : '';
+    const savedColumn = mapping[field];
+    select.value = /^\d+$/.test(savedColumn ?? '') && Number(savedColumn) < headerRow.length
+      ? savedColumn : matches.length === 1 ? String(matches[0]) : '';
     if (!select.value) needsMapping = true;
   }
   el('column-picker').hidden = !needsMapping;
@@ -163,6 +172,7 @@ function pickColumns(headerRow) {
 
 function indexParcels() {
   parcelIndex = new Map();
+  mobileIndex = new Map();
   conflicts = new Set();
   if (!columns.cid.value || !columns.mobile.value || columns.cid.value === columns.mobile.value) {
     feedback('csv-feedback', 'আলাদা CID ও Customer Mobile কলাম বেছে নাও।');
@@ -182,46 +192,127 @@ function indexParcels() {
     }
     parcelIndex.set(cid, { cid, mobile, status: status || previous?.status || '' });
   }
+  for (const parcel of parcelIndex.values()) {
+    if (!mobileIndex.has(parcel.mobile)) mobileIndex.set(parcel.mobile, []);
+    mobileIndex.get(parcel.mobile).push(parcel);
+  }
   const conflictText = conflicts.size ? ` · ${conflicts.size}টি CID-তে একাধিক তথ্য আছে` : '';
   feedback('csv-feedback', `${parcelIndex.size.toLocaleString('bn-BD')}টি CID পাওয়া গেছে${conflictText}`,
     parcelIndex.size ? 'success' : 'error');
 }
 
+function openCsvDatabase() {
+  if (!csvDatabase) {
+    csvDatabase = new Promise((resolve, reject) => {
+      const request = indexedDB.open('ip-call-verification', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('csv');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  return csvDatabase;
+}
+
+async function saveCsv() {
+  if (!parcelIndex.size) return;
+  const version = ++csvSaveVersion;
+  const mapping = Object.fromEntries(Object.entries(columns).map(([key, select]) => [key, select.value]));
+  const record = { name: csvName, rows: csvRows, mapping };
+  try {
+    const database = await openCsvDatabase();
+    if (version !== csvSaveVersion) return;
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction('csv', 'readwrite');
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore('csv').put(record, 'current');
+    });
+    if (version === csvSaveVersion) feedback('csv-cache-feedback', `${record.name} এই ব্রাউজারে সেভ আছে।`);
+  } catch {
+    if (version === csvSaveVersion) {
+      feedback('csv-cache-feedback', 'এই ব্রাউজারে CSV সেভ করা যায়নি। এই পেজে CSV ব্যবহার করতে পারবে।', 'error');
+    }
+  }
+}
+
+async function restoreCsv() {
+  try {
+    const database = await openCsvDatabase();
+    const saved = await new Promise((resolve, reject) => {
+      const request = database.transaction('csv').objectStore('csv').get('current');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if (!saved?.rows?.length || csvRows.length) return;
+    csvRows = saved.rows;
+    csvName = saved.name;
+    pickColumns(csvRows[0], saved.mapping);
+    indexParcels();
+    lookup();
+    feedback('csv-cache-feedback', `সেভ করা CSV লোড হয়েছে · ${csvName}`);
+  } catch {
+    // CSV import remains available if browser storage is unavailable.
+  }
+}
+
 async function readFile(file) {
   const importId = ++importSequence;
-  csvRows = [];
-  parcelIndex.clear();
-  conflicts.clear();
-  el('column-picker').hidden = true;
-  lookup();
-  if (!file) {
-    feedback('csv-feedback', 'CID ও Customer Mobile Number থাকা CSV বেছে নাও।');
-    return;
-  }
+  if (!file) return;
   feedback('csv-feedback', 'CSV পড়া হচ্ছে…');
   try {
     const raw = await file.text();
     if (importId !== importSequence) return;
     csvRows = parseCsv(raw);
+    csvName = file.name;
     pickColumns(csvRows[0]);
     indexParcels();
     lookup();
-    if (parcelIndex.size && !cidInput.value) cidInput.focus();
+    if (parcelIndex.size) void saveCsv();
+    else feedback('csv-cache-feedback');
+    if (parcelIndex.size && !mobileInput.value && !cidInput.value) mobileInput.focus();
   } catch (error) {
     if (importId !== importSequence) return;
     feedback('csv-feedback', error.message, 'error');
   }
 }
 
-function lookup() {
-  const cid = normalizeCid(cidInput.value);
-  matchingParcel = parcelIndex.get(cid) ?? null;
-  mobileInput.value = matchingParcel?.mobile || '';
-  statusInput.value = matchingParcel?.status || '';
-  const message = conflicts.has(cid) ? 'একই CID-তে ভিন্ন নম্বর বা স্ট্যাটাস পাওয়া গেছে। CSV যাচাই করো।'
-    : cid && csvRows.length && !matchingParcel ? 'এই CID বা এর Customer Mobile Number CSV-তে পাওয়া যায়নি।' : '';
-  feedback('cid-feedback', message, 'error');
+function showMatch(parcel, message = '', tone = 'error') {
+  if (matchingParcel !== parcel) statusInput.value = parcel?.status || '';
+  matchingParcel = parcel;
+  feedback('cid-feedback', message, tone);
   renderButtons();
+}
+
+function lookupByCid() {
+  el('cid-choices').hidden = true;
+  const cid = normalizeCid(cidInput.value);
+  const parcel = parcelIndex.get(cid) ?? null;
+  mobileInput.value = parcel?.mobile || '';
+  const message = conflicts.has(cid) ? 'একই CID-তে ভিন্ন নম্বর বা স্ট্যাটাস পাওয়া গেছে। CSV যাচাই করো।'
+    : cid && csvRows.length && !parcel ? 'এই CID বা এর Customer Mobile Number CSV-তে পাওয়া যায়নি।' : '';
+  showMatch(parcel, message);
+}
+
+function lookupByMobile(selectedCid = '') {
+  const mobile = normalizePhone(mobileInput.value);
+  const parcels = mobileIndex.get(mobile) ?? [];
+  const multiple = parcels.length > 1;
+  el('cid-choices').hidden = !multiple;
+  if (multiple) {
+    cidChoice.replaceChildren(new Option('CID বেছে নাও', ''),
+      ...parcels.map(({ cid }) => new Option(cid, cid)));
+  }
+  const parcel = (multiple ? parcels.find(({ cid }) => cid === selectedCid) : parcels[0]) ?? null;
+  cidInput.value = parcel?.cid || '';
+  if (multiple) cidChoice.value = cidInput.value;
+  const message = multiple && !parcel ? 'এই নম্বরে একাধিক পার্সেল আছে। CID বেছে নাও।'
+    : mobile && csvRows.length && !parcel ? 'এই মোবাইল নম্বরটি CSV-তে পাওয়া যায়নি।' : '';
+  showMatch(parcel, message, multiple ? '' : 'error');
+}
+
+function lookup() {
+  if (searchBy === 'cid') lookupByCid();
+  else lookupByMobile();
 }
 
 function spreadsheetId(link) {
@@ -238,7 +329,8 @@ function connected() {
 }
 
 function renderButtons() {
-  for (const node of [el('parcel-csv'), ...Object.values(columns), cidInput, statusInput, reasonInput, el('save-settings')]) {
+  for (const node of [el('parcel-csv'), ...Object.values(columns), mobileInput, cidInput, cidChoice,
+    statusInput, reasonInput, el('save-settings')]) {
     node.disabled = saving;
   }
   connectButton.disabled = saving || connecting || connected();
@@ -403,7 +495,8 @@ async function submit(event) {
     savedRowLink.href = `https://docs.google.com/spreadsheets/d/${id}/edit#gid=${gid}&range=C${result.row}`;
     savedRowLink.hidden = false;
     feedback('save-feedback', result.duplicate ? 'এই এন্ট্রি আজ আগেই সেভ হয়েছে।' : 'এন্ট্রি শিটে সেভ হয়েছে।', 'success');
-    cidInput.value = '';
+    mobileInput.value = '';
+    searchBy = 'mobile';
     reasonInput.value = '';
     lookup();
   } catch (error) {
@@ -411,7 +504,7 @@ async function submit(event) {
   } finally {
     saving = false;
     renderButtons();
-    if (!cidInput.value) cidInput.focus();
+    if (!mobileInput.value && !cidInput.value) mobileInput.focus();
   }
 }
 
@@ -442,10 +535,20 @@ el('parcel-csv').addEventListener('change', event => readFile(event.target.files
 for (const select of Object.values(columns)) select.addEventListener('change', () => {
   indexParcels();
   lookup();
+  void saveCsv();
 });
-cidInput.addEventListener('input', lookup);
+mobileInput.addEventListener('input', () => {
+  searchBy = 'mobile';
+  lookupByMobile();
+});
+cidInput.addEventListener('input', () => {
+  searchBy = 'cid';
+  lookupByCid();
+});
+cidChoice.addEventListener('change', () => lookupByMobile(cidChoice.value));
 reasonInput.addEventListener('change', renderButtons);
 statusInput.addEventListener('change', renderButtons);
 connectButton.addEventListener('click', connect);
 el('verification').addEventListener('submit', submit);
 renderButtons();
+void restoreCsv();
