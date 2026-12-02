@@ -1,10 +1,12 @@
 const hub = 'Moulvibazar-Barlekha';
 const gid = 1487183218;
 const inCharge = 'Joy Kanto Dey';
+const validity = 'Valid';
 const scope = 'https://www.googleapis.com/auth/spreadsheets';
 const configKey = 'ipCallVerificationSettings';
 const sheetFields = encodeURIComponent('sheets(properties(sheetId,title,gridProperties(rowCount)))');
-const headers = ['Hub Name', 'Date', 'Consignment ID', 'Order Status', 'Customer Namber', 'In-Charge Name', 'Remarks'];
+const headers = ['Hub Name', 'Date', 'Consignment ID', 'Order Status', 'Customer Namber', 'In-Charge Name',
+  'Remarks', 'IP Call Link', 'Validity'];
 const reasons = [
   'Customer Call Receive koren na.',
   'Customer er Phone bondo.',
@@ -429,7 +431,7 @@ async function saveEntry(id, entry) {
   const sheetRange = range => `ranges=${encodeURIComponent(`'${hub}'!${range}`)}`;
   const [meta, values] = await Promise.all([
     sheetsRequest(id, `?fields=${sheetFields}`),
-    sheetsRequest(id, `/values:batchGet?${sheetRange('A1:G1')}&${sheetRange('B2:C')}&valueRenderOption=UNFORMATTED_VALUE`)
+    sheetsRequest(id, `/values:batchGet?${sheetRange('A1:I1')}&${sheetRange('B2:C')}&valueRenderOption=UNFORMATTED_VALUE`)
   ]);
   const sheet = barlekhaTab(meta);
   const header = values.valueRanges?.[0]?.values?.[0] ?? [];
@@ -472,6 +474,8 @@ async function saveEntry(id, entry) {
       { copyPaste: { source: template, destination, pasteType: 'PASTE_DATA_VALIDATION' } },
       { updateCells: { start: { sheetId: gid, rowIndex, columnIndex: 0 }, rows: [{ values: rowValues }],
         fields: 'userEnteredValue' } },
+      { updateCells: { start: { sheetId: gid, rowIndex, columnIndex: 8 },
+        rows: [{ values: [{ userEnteredValue: { stringValue: validity } }] }], fields: 'userEnteredValue' } },
       { repeatCell: { range: { ...rowRange, startColumnIndex: 1, endColumnIndex: 2 },
         cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'dd/MM/yyyy' } } },
         fields: 'userEnteredFormat.numberFormat' } }
