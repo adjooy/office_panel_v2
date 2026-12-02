@@ -1327,7 +1327,47 @@ function generateAgentReportJpg(){
     if(p.notes){for(const denom of NOTE_VALUES)counted[denom]+=p.notes[denom]||0;}
     else notCounted+=p.amount;
   }
-  const width=1200,height=2200;
+  // Keep every individual Agent payment in JPG output, not just method totals.
+  // A single day's large history is split across clearly numbered JPG pages,
+  // so no transaction can be silently cut off at the bottom of the canvas.
+  const reportWidth=1200, MAX_TRANSACTIONS_PER_PAGE=50;
+  const measureCanvas=document.createElement('canvas');
+  const measureContext=measureCanvas.getContext('2d');
+  if(!measureContext)return alert('JPG text layout is unavailable in this browser.');
+  const wrapForReport=(value,maxWidth,fontSize)=>{
+    const text=String(value||'—').trim()||'—';
+    measureContext.font=fontSize+'px Arial, sans-serif';
+    const pieces=text.split(/\s+/);
+    const lines=[];let line='';
+    for(const piece of pieces){
+      const joined=line?line+' '+piece:piece;
+      if(measureContext.measureText(joined).width<=maxWidth){line=joined;continue;}
+      if(line){lines.push(line);line='';}
+      for(const char of piece){
+        if(line&&measureContext.measureText(line+char).width>maxWidth){lines.push(line);line='';}
+        line+=char;
+      }
+    }
+    if(line)lines.push(line);
+    return lines.length?lines:['—'];
+  };
+  const reportRows=entries.map((payment,index)=>{
+    const referenceLines=wrapForReport(payment.reference||'No reference',428,19);
+    const noteLines=payment.notes?
+      wrapForReport('Cash notes: '+noteDescription(payment.notes),428,16):[];
+    const height=Math.max(68,23+referenceLines.length*25+noteLines.length*22);
+    return {number:index+1,method:payment.method,amount:payment.amount,
+      referenceLines,noteLines,height};
+  });
+  const pages=[];
+  for(let i=0;i<reportRows.length;i+=MAX_TRANSACTIONS_PER_PAGE)
+    pages.push(reportRows.slice(i,i+MAX_TRANSACTIONS_PER_PAGE));
+  if(!pages.length)pages.push([]);
+  const firstPageRows=pages[0];
+  const firstPageStart=2235;
+  const firstPageHeight=Math.max(2360,firstPageStart+
+    firstPageRows.reduce((n,row)=>n+row.height,0)+125);
+  const width=reportWidth,height=firstPageHeight;
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const g=canvas.getContext('2d');
   if(!g)return alert('JPG report unavailable in this browser.');
@@ -1341,7 +1381,7 @@ function generateAgentReportJpg(){
     g.fillText(String(value),x,y);
   };
   const m=value=>'BDT '+(value/100).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
-  rounded(48,42,1104,2116,22,'#ffffff');
+  rounded(48,42,1104,height-84,22,'#ffffff');
   rounded(48,42,1104,128,22,'#17386a');g.fillStyle='#17386a';g.fillRect(48,115,1104,55);
   label('AGENT CASH HANDOVER REPORT',86,108,36,true,'#ffffff');
   label('AD JOY PANEL  |  Work Date: '+today(),86,149,21,false,'#e2eaff');
@@ -1411,16 +1451,86 @@ function generateAgentReportJpg(){
   label('Personal outstanding: '+m(expenseBalance.outstanding),1084,2026,22,true,
     expenseBalance.outstanding>0?'#ab293b':'#176846','right');
   label('Authorized expense records require actual approval; personal use is never an expense.',104,2055,17,false,'#64748b');
-  g.strokeStyle='#d7e1ef';g.lineWidth=2;g.beginPath();g.moveTo(85,2090);g.lineTo(1114,2090);g.stroke();
-  label('Prepared for agent handover',85,2130,20,false,'#64748b');
-  label('Report includes the selected date COD, Agent payments and cash expense ledger',1114,2130,15,false,'#64748b','right');
-  canvas.toBlob(blob=>{
-    if(!blob){alert('Could not generate JPG.');return;}
-    const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-    anchor.href=url;anchor.download='Agent_Cash_Handover_'+today()+'.jpg';
-    document.body.append(anchor);anchor.click();anchor.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1500);
-  },'image/jpeg',0.93);
+  const drawTransactionTable=(ctx,rows,startIndex,titleY)=>{
+    const print=(value,x,y,size=20,bold=false,color='#263654',align='left')=>{
+      ctx.textAlign=align;ctx.textBaseline='alphabetic';
+      ctx.font=(bold?'700 ':'400 ')+size+'px Arial, sans-serif';
+      ctx.fillStyle=color;ctx.fillText(String(value),x,y);
+    };
+    const fillRow=(x,y,w,h,r,color)=>{
+      ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+    };
+    const lastIndex=startIndex+rows.length;
+    print('AGENT PAYMENT TRANSACTIONS ('+entries.length+')',85,titleY,27,true);
+    print(rows.length?
+      'Entries '+(startIndex+1)+'–'+lastIndex+' of '+entries.length:
+      'No Agent payment transactions recorded',1113,titleY,17,false,'#64748b','right');
+    fillRow(85,titleY+20,1030,52,9,'#e9f1fd');
+    print('#',107,titleY+55,19,true,'#3f587e');
+    print('Method',175,titleY+55,19,true,'#3f587e');
+    print('Amount',614,titleY+55,19,true,'#3f587e','right');
+    print('Transaction / Reference',651,titleY+55,19,true,'#3f587e');
+    let rowY=titleY+83;
+    for(const [index,row] of rows.entries()){
+      if(index%2===0)fillRow(92,rowY-5,1007,row.height,6,'#f5f8fc');
+      print(row.number,108,rowY+24,19,false,'#5c708e');
+      print(row.method,174,rowY+24,20,true,'#2c4267');
+      print(m(row.amount),614,rowY+24,20,true,'#1b3d77','right');
+      row.referenceLines.forEach((line,n)=>
+        print(line,651,rowY+24+n*25,19,false,'#2c4267'));
+      row.noteLines.forEach((line,n)=>
+        print(line,651,rowY+24+row.referenceLines.length*25+n*22,16,false,'#667a96'));
+      rowY+=row.height;
+    }
+    return rowY;
+  };
+  drawTransactionTable(g,firstPageRows,0,2152);
+  const paintFooter=(ctx,canvasHeight,pageIndex)=>{
+    const footerY=canvasHeight-99;
+    ctx.strokeStyle='#d7e1ef';ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(85,footerY);ctx.lineTo(1114,footerY);ctx.stroke();
+    ctx.textBaseline='alphabetic';ctx.textAlign='left';
+    ctx.font='20px Arial, sans-serif';ctx.fillStyle='#64748b';
+    ctx.fillText('Prepared for agent handover · '+today(),85,footerY+43);
+    ctx.textAlign='right';ctx.font='17px Arial, sans-serif';
+    ctx.fillText('Page '+(pageIndex+1)+' of '+pages.length,1114,footerY+43);
+  };
+  paintFooter(g,height,0);
+  const saveImage=(imageCanvas,pageIndex,next)=>{
+    imageCanvas.toBlob(blob=>{
+      if(!blob){alert('Could not generate Agent report JPG page '+(pageIndex+1));return;}
+      const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+      const suffix=pages.length>1?'_Page_'+(pageIndex+1)+'_of_'+pages.length:'';
+      anchor.href=url;
+      anchor.download='Agent_Cash_Handover_'+today()+suffix+'.jpg';
+      document.body.append(anchor);anchor.click();anchor.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),2500);
+      if(next)next();
+    },'image/jpeg',0.93);
+  };
+  const saveContinuation=(pageIndex)=>{
+    if(pageIndex>=pages.length)return;
+    const rows=pages[pageIndex];
+    const continuationHeight=Math.max(460,260+
+      rows.reduce((n,row)=>n+row.height,0)+125);
+    const extraCanvas=document.createElement('canvas');
+    extraCanvas.width=reportWidth;extraCanvas.height=continuationHeight;
+    const ctx=extraCanvas.getContext('2d');
+    if(!ctx){alert('JPG continuation unavailable on this device.');return;}
+    ctx.fillStyle='#f4f7fc';ctx.fillRect(0,0,reportWidth,continuationHeight);
+    ctx.fillStyle='#ffffff';ctx.fillRect(48,42,1104,continuationHeight-84);
+    ctx.fillStyle='#17386a';ctx.fillRect(48,42,1104,116);
+    ctx.fillStyle='#ffffff';ctx.font='700 30px Arial, sans-serif';
+    ctx.textAlign='left';ctx.fillText('AGENT PAYMENT TRANSACTIONS — CONTINUED',85,104);
+    ctx.font='19px Arial, sans-serif';
+    ctx.fillText('Work Date: '+today(),85,142);
+    drawTransactionTable(ctx,rows,pageIndex*MAX_TRANSACTIONS_PER_PAGE,205);
+    paintFooter(ctx,continuationHeight,pageIndex);
+    saveImage(extraCanvas,pageIndex,()=>saveContinuation(pageIndex+1));
+  };
+  if(pages.length>1)notice('Agent report has '+entries.length+
+    ' transactions across '+pages.length+' JPG pages. Allow multiple downloads if your browser asks.');
+  saveImage(canvas,0,()=>saveContinuation(1));
 }
 x('codAgentJpg').addEventListener('click',generateAgentReportJpg);
 
