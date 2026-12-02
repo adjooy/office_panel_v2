@@ -41,6 +41,7 @@ const el = id => document.getElementById(id);
 const columns = { cid: el('cid-column'), mobile: el('mobile-column'), status: el('status-column') };
 const cidInput = el('cid');
 const mobileInput = el('mobile');
+const cidChoice = el('cid-choice');
 const statusInput = el('order-status');
 const reasonInput = el('reason');
 const connectButton = el('connect');
@@ -55,9 +56,11 @@ try {
 }
 let csvRows = [];
 let parcelIndex = new Map();
+let mobileIndex = new Map();
 let conflicts = new Set();
 let access = null;
 let matchingParcel = null;
+let searchBy = 'mobile';
 let saving = false;
 let connecting = false;
 let connectionTimer;
@@ -81,7 +84,8 @@ function normalizeCid(value) {
 }
 
 function normalizePhone(value) {
-  const phone = String(value ?? '').trim().replace(/[\s().-]/g, '');
+  const phone = String(value ?? '').trim().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
+    .replace(/[\s().-]/g, '');
   if (/^1\d{9}$/.test(phone)) return '0' + phone;
   if (/^(?:\+?88)01\d{9}$/.test(phone)) return phone.slice(-11);
   return /^\+?\d{7,15}$/.test(phone) ? phone : '';
@@ -163,6 +167,7 @@ function pickColumns(headerRow) {
 
 function indexParcels() {
   parcelIndex = new Map();
+  mobileIndex = new Map();
   conflicts = new Set();
   if (!columns.cid.value || !columns.mobile.value || columns.cid.value === columns.mobile.value) {
     feedback('csv-feedback', 'আলাদা CID ও Customer Mobile কলাম বেছে নাও।');
@@ -182,6 +187,10 @@ function indexParcels() {
     }
     parcelIndex.set(cid, { cid, mobile, status: status || previous?.status || '' });
   }
+  for (const parcel of parcelIndex.values()) {
+    if (!mobileIndex.has(parcel.mobile)) mobileIndex.set(parcel.mobile, []);
+    mobileIndex.get(parcel.mobile).push(parcel);
+  }
   const conflictText = conflicts.size ? ` · ${conflicts.size}টি CID-তে একাধিক তথ্য আছে` : '';
   feedback('csv-feedback', `${parcelIndex.size.toLocaleString('bn-BD')}টি CID পাওয়া গেছে${conflictText}`,
     parcelIndex.size ? 'success' : 'error');
@@ -191,6 +200,7 @@ async function readFile(file) {
   const importId = ++importSequence;
   csvRows = [];
   parcelIndex.clear();
+  mobileIndex.clear();
   conflicts.clear();
   el('column-picker').hidden = true;
   lookup();
@@ -206,22 +216,50 @@ async function readFile(file) {
     pickColumns(csvRows[0]);
     indexParcels();
     lookup();
-    if (parcelIndex.size && !cidInput.value) cidInput.focus();
+    if (parcelIndex.size && !mobileInput.value && !cidInput.value) mobileInput.focus();
   } catch (error) {
     if (importId !== importSequence) return;
     feedback('csv-feedback', error.message, 'error');
   }
 }
 
-function lookup() {
-  const cid = normalizeCid(cidInput.value);
-  matchingParcel = parcelIndex.get(cid) ?? null;
-  mobileInput.value = matchingParcel?.mobile || '';
-  statusInput.value = matchingParcel?.status || '';
-  const message = conflicts.has(cid) ? 'একই CID-তে ভিন্ন নম্বর বা স্ট্যাটাস পাওয়া গেছে। CSV যাচাই করো।'
-    : cid && csvRows.length && !matchingParcel ? 'এই CID বা এর Customer Mobile Number CSV-তে পাওয়া যায়নি।' : '';
-  feedback('cid-feedback', message, 'error');
+function showMatch(parcel, message = '', tone = 'error') {
+  if (matchingParcel !== parcel) statusInput.value = parcel?.status || '';
+  matchingParcel = parcel;
+  feedback('cid-feedback', message, tone);
   renderButtons();
+}
+
+function lookupByCid() {
+  el('cid-choices').hidden = true;
+  const cid = normalizeCid(cidInput.value);
+  const parcel = parcelIndex.get(cid) ?? null;
+  mobileInput.value = parcel?.mobile || '';
+  const message = conflicts.has(cid) ? 'একই CID-তে ভিন্ন নম্বর বা স্ট্যাটাস পাওয়া গেছে। CSV যাচাই করো।'
+    : cid && csvRows.length && !parcel ? 'এই CID বা এর Customer Mobile Number CSV-তে পাওয়া যায়নি।' : '';
+  showMatch(parcel, message);
+}
+
+function lookupByMobile(selectedCid = '') {
+  const mobile = normalizePhone(mobileInput.value);
+  const parcels = mobileIndex.get(mobile) ?? [];
+  const multiple = parcels.length > 1;
+  el('cid-choices').hidden = !multiple;
+  if (multiple) {
+    cidChoice.replaceChildren(new Option('CID বেছে নাও', ''),
+      ...parcels.map(({ cid }) => new Option(cid, cid)));
+  }
+  const parcel = (multiple ? parcels.find(({ cid }) => cid === selectedCid) : parcels[0]) ?? null;
+  cidInput.value = parcel?.cid || '';
+  if (multiple) cidChoice.value = cidInput.value;
+  const message = multiple && !parcel ? 'এই নম্বরে একাধিক পার্সেল আছে। CID বেছে নাও।'
+    : mobile && csvRows.length && !parcel ? 'এই মোবাইল নম্বরটি CSV-তে পাওয়া যায়নি।' : '';
+  showMatch(parcel, message, multiple ? '' : 'error');
+}
+
+function lookup() {
+  if (searchBy === 'cid') lookupByCid();
+  else lookupByMobile();
 }
 
 function spreadsheetId(link) {
@@ -238,7 +276,8 @@ function connected() {
 }
 
 function renderButtons() {
-  for (const node of [el('parcel-csv'), ...Object.values(columns), cidInput, statusInput, reasonInput, el('save-settings')]) {
+  for (const node of [el('parcel-csv'), ...Object.values(columns), mobileInput, cidInput, cidChoice,
+    statusInput, reasonInput, el('save-settings')]) {
     node.disabled = saving;
   }
   connectButton.disabled = saving || connecting || connected();
@@ -403,7 +442,8 @@ async function submit(event) {
     savedRowLink.href = `https://docs.google.com/spreadsheets/d/${id}/edit#gid=${gid}&range=C${result.row}`;
     savedRowLink.hidden = false;
     feedback('save-feedback', result.duplicate ? 'এই এন্ট্রি আজ আগেই সেভ হয়েছে।' : 'এন্ট্রি শিটে সেভ হয়েছে।', 'success');
-    cidInput.value = '';
+    mobileInput.value = '';
+    searchBy = 'mobile';
     reasonInput.value = '';
     lookup();
   } catch (error) {
@@ -411,7 +451,7 @@ async function submit(event) {
   } finally {
     saving = false;
     renderButtons();
-    if (!cidInput.value) cidInput.focus();
+    if (!mobileInput.value && !cidInput.value) mobileInput.focus();
   }
 }
 
@@ -443,7 +483,15 @@ for (const select of Object.values(columns)) select.addEventListener('change', (
   indexParcels();
   lookup();
 });
-cidInput.addEventListener('input', lookup);
+mobileInput.addEventListener('input', () => {
+  searchBy = 'mobile';
+  lookupByMobile();
+});
+cidInput.addEventListener('input', () => {
+  searchBy = 'cid';
+  lookupByCid();
+});
+cidChoice.addEventListener('change', () => lookupByMobile(cidChoice.value));
 reasonInput.addEventListener('change', renderButtons);
 statusInput.addEventListener('change', renderButtons);
 connectButton.addEventListener('click', connect);

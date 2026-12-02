@@ -6,9 +6,9 @@
   <title>IP Call Verification · AD JOY PANEL</title>
   <link rel="stylesheet" href="../../assets/css/base.css">
   <link rel="stylesheet" href="../../assets/css/panel-theme.css">
-  <link rel="stylesheet" href="ip-call-verification.css">
+  <link rel="stylesheet" href="ip-call-verification.css?v=mobile-first">
   <script defer src="https://accounts.google.com/gsi/client"></script>
-  <script type="module" src="ip-call-verification.js"></script>
+  <script type="module" src="ip-call-verification.js?v=mobile-first"></script>
 </head>
 <body>
   <main class="page-content ip-page">
@@ -42,12 +42,16 @@
     <form id="verification" class="card ip-card">
       <div class="ip-columns">
         <div>
-          <label for="cid">Consignment ID</label>
-          <input id="cid" type="text" autocomplete="off" spellcheck="false" placeholder="CID লিখো বা পেস্ট করো" required>
+          <label for="mobile">Customer Mobile Number</label>
+          <input id="mobile" type="tel" inputmode="tel" autocomplete="off" placeholder="মোবাইল নম্বর লিখো বা পেস্ট করো">
         </div>
         <div>
-          <label for="mobile">Customer Mobile Number</label>
-          <input id="mobile" type="text" readonly placeholder="CSV থেকে আসবে">
+          <label for="cid">Consignment ID</label>
+          <input id="cid" type="text" autocomplete="off" spellcheck="false" placeholder="CSV থেকে আসবে, বা CID লিখো">
+          <div id="cid-choices" hidden>
+            <label for="cid-choice">এই নম্বরের পার্সেল</label>
+            <select id="cid-choice"></select>
+          </div>
         </div>
         <div>
           <label for="order-status">Order Status</label>
