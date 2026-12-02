@@ -1511,7 +1511,7 @@ function generateAgentReportJpg(){
   const saveContinuation=(pageIndex)=>{
     if(pageIndex>=pages.length)return;
     const rows=pages[pageIndex];
-    const continuationHeight=Math.max(460,260+
+    const continuationHeight=Math.max(460,288+
       rows.reduce((n,row)=>n+row.height,0)+125);
     const extraCanvas=document.createElement('canvas');
     extraCanvas.width=reportWidth;extraCanvas.height=continuationHeight;
