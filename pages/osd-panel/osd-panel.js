@@ -199,7 +199,8 @@ function issueEditor(issue){
   q.value=r[16]||'';q.rows=2;q.maxLength=2000;qLabel.append(q);
   const aLabel=node('label','Ops Status (AA)'),status=document.createElement('select');
   for(const v of STATUSES)status.add(new Option(v,v));
-  status.value=STATUSES.includes(r[26])?r[26]:'Pending';aLabel.append(status);
+  if(!STATUSES.includes(r[26])&&trim(r[26]))status.add(new Option('Existing: '+r[26]+' (select a valid status)',r[26]));
+  status.value=trim(r[26])||'Pending';aLabel.append(status);
   fields.append(qLabel,aLabel);section.append(fields);
   const actions=node('div','','osd-row-buttons');
   const pick=node('button','Pick / In Progress','btn btn-light'),save=node('button','Save Update','btn btn-primary');
@@ -223,7 +224,8 @@ function issueEditor(issue){
       ]},'POST');
       r[16]=trim(response);r[26]=ops;issue.newIssue=false;issue.closed=closed(r);
       q.value=r[16];status.value=ops;pick.hidden=true;
-      info.textContent='Saved to Active Q / AA.';info.dataset.tone='success';renderSummary();
+      info.textContent='Saved to Active Q / AA.';info.dataset.tone='success';
+      renderSummary();renderIssues();message('Saved '+issue.cid+' in Active Q and AA.','success');
     }catch(err){info.textContent=err.message;info.dataset.tone='error'}
     finally{busy=false;controls();pick.disabled=save.disabled=false}
   }
