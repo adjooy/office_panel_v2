@@ -1535,6 +1535,12 @@ window.addEventListener(window.ADSharedParcelCSV?.channel||'adjoy-shared-parcel-
   void refreshSharedCsvCard();
 });
 void refreshSharedCsvCard();
+try {
+  if(window.BroadcastChannel&&window.ADSharedParcelCSV){
+    const channel=new BroadcastChannel(window.ADSharedParcelCSV.channel);
+    channel.onmessage=()=>{void refreshSharedCsvCard();renderParcelSnapshot();};
+  }
+}catch{}
 
 /* =========================================================
    FIREBASE CONFIGURATION
@@ -2733,7 +2739,7 @@ function initPanel() {
   function renderRoute(page) {
 
     if (!fbAuth.currentUser) return;
-    if (!page) renderParcelSnapshot();
+    if (!page) { renderParcelSnapshot(); void refreshSharedCsvCard(); }
 
     MobileMenu.close();
 
