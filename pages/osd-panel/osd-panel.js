@@ -146,6 +146,71 @@ for(const [tab,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-compl
 for(const hub of HUBS)$('osd-hub-filter').add(new Option(hub,hub));
 for(const id of ['osd-hub-filter','osd-state-filter','osd-search'])
   $(id).addEventListener(id==='osd-search'?'input':'change',renderIssues);
+/* Group-ready messages for the other five hubs: read-only, no Sheet writes. */
+function groupMessage(hub,items){
+  const content=items.map((issue,index)=>{
+    const row=issue.data;
+    const lines=[
+      (index+1)+'. CID: '+issue.cid,
+      'Issue ID: '+issue.id,
+      'Category: '+(trim(row[9])||'—')+' / '+(trim(row[10])||'—'),
+      'Details: '+(trim(row[11])||'No details'),
+      'Ops Status: '+(trim(row[26])||'Pending')
+    ];
+    return lines.join('\n');
+  }).join('\n\n');
+  return '*'+hub+' — New/Unpicked OSD Issues ('+items.length+')*\n\n'+content+
+    '\n\nPlease check these issues and update the OSD sheet.';
+}
+function copyGroups(indices){
+  return indices.map(i=>{
+    const group=issues.filter(issue=>issue.hub===i&&issue.newIssue);
+    return group.length?groupMessage(HUBS[i],group):'';
+  }).filter(Boolean).join('\n\n------------------------------\n\n');
+}
+async function copyText(textValue,label){
+  if(!textValue){
+    notify('osd-copy-status','No new/unpicked issues to copy.');return;
+  }
+  let success=false;
+  try{
+    if(navigator.clipboard?.writeText){
+      await navigator.clipboard.writeText(textValue);
+      success=true;
+    }
+  }catch{} // Browser iframes can deny Clipboard API; use legacy fallback.
+  if(!success){
+    const input=document.createElement('textarea');
+    input.value=textValue;input.setAttribute('readonly','');
+    input.style.position='fixed';input.style.opacity='0';
+    document.body.append(input);input.focus();input.select();
+    try{success=document.execCommand('copy');}catch{}
+    input.remove();
+  }
+  if(success){
+    notify('osd-copy-status',label+' copied. Paste into your group.','success');
+  }else{
+    // Browsers denying clipboard still let the user copy from a prompt manually.
+    notify('osd-copy-status','Browser blocked auto-copy; use Ctrl+C in the opened dialog.','error');
+    prompt('Copy this OSD message and paste into your group:',textValue);
+  }
+}
+function refreshCopyButtons(){
+  const other=issues.some(item=>item.hub>0&&item.newIssue);
+  const i=hubIndex($('osd-hub-filter').value);
+  const selected=i>0&&issues.some(item=>item.hub===i&&item.newIssue);
+  $('osd-copy-other-hubs').disabled=!lastCheck||!other;
+  $('osd-copy-selected-hub').disabled=!lastCheck||!selected;
+}
+$('osd-copy-other-hubs').addEventListener('click',()=>{
+  const msg=copyGroups([1,2,3,4,5]);
+  void copyText(msg,'Other five hubs message');
+});
+$('osd-copy-selected-hub').addEventListener('click',()=>{
+  const i=hubIndex($('osd-hub-filter').value);
+  if(i<1){notify('osd-copy-status','Select one of the other five hubs first.');return;}
+  void copyText(copyGroups([i]),HUBS[i]+' message');
+});
 function renderSummary(){
   const out=$('osd-summary');out.replaceChildren();
   for(const [i,hub] of HUBS.entries()){
@@ -171,6 +236,7 @@ function renderIssues(){
     return !query||[x.id,x.cid,...[4,7,9,10,11,16,19,26,27].map(i=>x.data[i]||'')].some(s=>lower(s).includes(query));
   });
   $('osd-results-count').textContent=matches.length+' issue'+(matches.length===1?'':'s');
+  refreshCopyButtons();
   const out=$('osd-issues');out.replaceChildren();
   if(!lastCheck||!matches.length){
     out.append(node('p',lastCheck?'No issues match this filter.':'Connect and click Check Now to load issues.','osd-empty'));return;
@@ -190,7 +256,14 @@ function renderIssues(){
     card.append(details,node('div',r[11]||'No issue details provided.','osd-issue-description'),
       node('p','Layer 1 Response: '+(r[16]||'Not answered yet'),'osd-issue-feedback'));
     if(ours)card.append(issueEditor(x));
-    else card.append(node('p','Read only: updates for this hub belong to its authorized team.','osd-row-note'));
+    else{
+      const actions=node('div','','osd-issue-actions');
+      const copy=node('button','Copy Issue Message','btn btn-light');
+      copy.type='button';
+      copy.addEventListener('click',()=>void copyText(groupMessage(HUBS[x.hub],[x]),x.cid+' issue'));
+      actions.append(copy,node('p','Read only: updates for this hub belong to its authorized team.','osd-row-note'));
+      card.append(actions);
+    }
     out.append(card);
   }
 }
