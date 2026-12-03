@@ -248,3 +248,210 @@ async function checkNow(){
   finally{busy=false;controls()}
 }
 $('osd-check').addEventListener('click',checkNow);
+
+
+/* CSV Merchant lookup: UTF-8, quoted CSV, commas/semicolons/tabs, persistent IndexedDB. */
+const CSV_ALIASES={
+  cid:['cid','consignmentid','consignmentno','consignmentnumber','trackingid','trackingnumber','parcelid','awb','consignment'],
+  merchant:['merchant','merchantname','merchantshopname','merchantstorename','merchantbusinessname',
+    'seller','sellername','shopname','storename','store','sendername','merchantdetails']
+};
+function parseCsv(raw){
+  const source=String(raw).replace(/^\uFEFF/,'');
+  const heading=source.split(/\r?\n/,1)[0].replace(/"(?:[^"]|"")*"/g,'');
+  const delim=[',',';','\t'].reduce((a,b)=>heading.split(b).length>heading.split(a).length?b:a);
+  let all=[],row=[],value='',quoted=false,finished=false;
+  function finishField(){row.push(value);value='';finished=false}
+  function finishRow(){finishField();if(row.some(v=>trim(v)))all.push(row);row=[]}
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(quoted){
+      if(ch==='"'){if(source[i+1]==='"'){value+='"';i++}else{quoted=false;finished=true}}
+      else value+=ch;
+    }else if(ch===delim)finishField();
+    else if(ch==='\r'||ch==='\n'){
+      finishRow();if(ch==='\r'&&source[i+1]==='\n')i++;
+    }else if(finished){if(ch!==' ')throw new Error('Invalid text after a quoted CSV value.')}
+    else if(ch==='"'&&!value)quoted=true;
+    else value+=ch;
+  }
+  if(quoted)throw new Error('CSV contains an unclosed quote.');
+  finishRow();
+  if(all.length<2)throw new Error('CSV must have a header and at least one parcel.');
+  if(all.slice(1).some(r=>r.length!==all[0].length))throw new Error('CSV columns do not line up. Check quotes.');
+  return all;
+}
+function chooseColumns(header,previous={}){
+  for(const field of ['cid','merchant']){
+    const select=$('osd-column-'+field);
+    const found=header.map((x,i)=>CSV_ALIASES[field].includes(key(x))?i:-1).filter(i=>i!==-1);
+    select.replaceChildren(new Option('Select Column',''),...header.map((x,i)=>new Option(trim(x)||'Column '+(i+1),String(i))));
+    select.value=previous[field]!==undefined&&Number(previous[field])<header.length?
+      String(previous[field]):found.length===1?String(found[0]):'';
+    csvColumns[field]=select.value;
+  }
+  $('osd-column-picker').hidden=csvColumns.cid!==''&&csvColumns.merchant!=='';
+}
+function indexParcels(){
+  parcels=new Map();conflicts=new Set();
+  if(!csvRows.length)return;
+  const {cid,merchant}=csvColumns;
+  if(cid===''||merchant===''||cid===merchant){
+    $('osd-column-picker').hidden=false;
+    notify('osd-csv-feedback','Select separate CID and Merchant Name columns.','error');
+    lookupMerchant();controls();return;
+  }
+  for(const row of csvRows.slice(1)){
+    const id=cidKey(row[Number(cid)]),name=trim(row[Number(merchant)]);
+    if(!id||!name||conflicts.has(id))continue;
+    const old=parcels.get(id);
+    if(old&&lower(old)!==lower(name)){
+      parcels.delete(id);conflicts.add(id);continue;
+    }
+    parcels.set(id,name);
+  }
+  notify('osd-csv-feedback',parcels.size+' CID(s) found'+
+    (conflicts.size?' · '+conflicts.size+' conflicting merchant records excluded':''),parcels.size?'success':'error');
+  lookupMerchant();controls();
+}
+function openCsvDatabase(){
+  if(!csvDb)csvDb=new Promise((resolve,reject)=>{
+    const req=indexedDB.open('osd-complaint-csv',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('csv');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+  return csvDb;
+}
+async function storeCsv(){
+  if(!parcels.size)return;
+  try{
+    const db=await openCsvDatabase();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('csv','readwrite');
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+      tx.objectStore('csv').put({rows:csvRows,name:csvName,columns:csvColumns},'latest');
+    });
+    notify('osd-csv-stored',csvName+' saved in this browser until a new CSV is uploaded.','success');
+  }catch{notify('osd-csv-stored','CSV could not be saved locally; it remains available in this session.','error')}
+}
+async function restoreCsv(){
+  try{
+    const db=await openCsvDatabase();
+    const data=await new Promise((resolve,reject)=>{
+      const req=db.transaction('csv').objectStore('csv').get('latest');
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+    if(!data?.rows?.length||csvRows.length)return;
+    csvRows=data.rows;csvName=data.name;
+    chooseColumns(csvRows[0],data.columns);
+    indexParcels();notify('osd-csv-stored','Restored saved CSV: '+csvName,'success');
+  }catch{}
+}
+async function loadCsv(file){
+  if(!file)return;
+  try{
+    const rows=parseCsv(await file.text());
+    csvRows=rows;csvName=file.name;
+    chooseColumns(csvRows[0]);indexParcels();
+    if(parcels.size)await storeCsv();
+  }catch(err){notify('osd-csv-feedback',err.message,'error')}
+}
+$('osd-csv').addEventListener('change',event=>{
+  void loadCsv(event.target.files?.[0]);event.target.value='';
+});
+for(const field of ['cid','merchant'])$('osd-column-'+field).addEventListener('change',()=>{
+  csvColumns[field]=$('osd-column-'+field).value;indexParcels();if(parcels.size)void storeCsv();
+});
+function lookupMerchant(){
+  const cid=cidKey($('osd-cid').value);
+  $('osd-merchant').value=parcels.get(cid)||'';
+  if(!cid)notify('osd-merchant-feedback','Enter a CID to auto-fill merchant name.');
+  else if(conflicts.has(cid))notify('osd-merchant-feedback','Conflicting merchant names for this CID in CSV. Correct the CSV.','error');
+  else if(!csvRows.length)notify('osd-merchant-feedback','Upload a parcel CSV first.','error');
+  else if(!parcels.has(cid))notify('osd-merchant-feedback','CID was not found in uploaded CSV.','error');
+  else notify('osd-merchant-feedback','Merchant name found in CSV.','success');
+}
+$('osd-cid').addEventListener('input',lookupMerchant);
+/* Complaint submission intentionally touches C:H only, preserving A:B automation. */
+async function readComplaints(){
+  const rows=await getValues('Ops Issues','A1:H'+opsGridRows);
+  const head=rows[0]||[];
+  for(const [column,name] of [[2,'Consignment ID'],[3,'Merchant Name'],[4,'Issue Category'],
+    [5,'Issue Sub Category'],[6,'HUB Feedback'],[7,'HUB Name']])
+    if(trim(head[column])!==name)throw new Error('Ops Issues header changed: '+name+'. Submission cancelled.');
+  return rows;
+}
+function complaintMatches(rows,cid){
+  return rows.slice(1).map((values,i)=>({row:i+2,values}))
+    .filter(x=>cidKey(x.values[2])===cid);
+}
+function nextComplaintRow(rows){
+  let last=1;
+  rows.forEach((values,index)=>{
+    if(index>0&&values.some(x=>trim(x)))last=index+1;
+  });
+  if(last+1>opsGridRows)throw new Error('Ops Issues sheet has no remaining rows.');
+  return last+1;
+}
+function sheetRowLink(row){
+  return 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/edit#gid='+OPS_ID+'&range=C'+row+':H'+row;
+}
+async function submitComplaint(event){
+  event.preventDefault();
+  if(busy||!connected()){notify('osd-complaint-feedback','Connect Google Sheet first.','error');return;}
+  const cid=cidKey($('osd-cid').value),merchant=parcels.get(cid);
+  const category=$('osd-category').value,sub=$('osd-subcategory').value;
+  const feedback=trim($('osd-feedback').value);
+  $('osd-saved-link').hidden=true;
+  if(!/^[FRCE][A-Z0-9]{10}$/.test(cid)||!/[0-9]/.test(cid)){
+    notify('osd-complaint-feedback','Use a valid 11-character Consignment ID.','error');return;
+  }
+  if(!merchant||conflicts.has(cid)){
+    notify('osd-complaint-feedback','Please select a CID with one matching merchant name in the CSV.','error');return;
+  }
+  if(!(categoryMap.get(category)||[]).includes(sub)||!feedback){
+    notify('osd-complaint-feedback','Select a valid Category, Sub Category and write HUB Feedback.','error');return;
+  }
+  busy=true;controls();notify('osd-complaint-feedback','Checking Ops Issues for duplicates…');
+  try{
+    const rows=await readComplaints();
+    const matches=complaintMatches(rows,cid);
+    if(matches.length>1)throw new Error('Multiple existing complaints found. Review this CID directly in Ops Issues.');
+    let row,values;
+    const incoming=[cid,merchant,category,sub,feedback,OWN];
+    if(matches.length){
+      const old=matches[0];row=old.row;
+      const previous=old.values.slice(2,8).map(trim);
+      if(previous.every(Boolean))
+        throw new Error('This CID already has a complete complaint at row '+row+'. Duplicate prevented.');
+      if(previous[5]&&hubKey(previous[5])!==hubKey(OWN))
+        throw new Error('Existing CID is owned by a different hub. Review row '+row+'.');
+      values=incoming.map((v,i)=>previous[i]||v);
+      if(!confirm('Incomplete complaint found at Ops Issues row '+row+'. Fill only blank C:H cells, preserving all existing values?'))return;
+    }else{
+      row=nextComplaintRow(rows);values=incoming;
+      if(!confirm('Submit complaint for '+cid+' / '+merchant+'?\n'+category+' > '+sub+
+        '\nOnly Ops Issues C'+row+':H'+row+' will be written.'))return;
+    }
+    const expected=(rows[row-1]||[]).slice(0,8).map(trim);
+    const latest=((await getValues('Ops Issues','A'+row+':H'+row))[0]||[]).slice(0,8).map(trim);
+    if(JSON.stringify(expected)!==JSON.stringify(latest))
+      throw new Error('Target row was changed by someone else. Nothing written; please retry.');
+    await api('/values:batchUpdate',{valueInputOption:'RAW',data:[{
+      range:"'Ops Issues'!C"+row+':H'+row,majorDimension:'ROWS',values:[values]
+    }]},'POST');
+    const confirmed=((await getValues('Ops Issues','A'+row+':H'+row))[0]||[]);
+    if(confirmed.slice(2,8).map(trim).join('\u0001')!==values.join('\u0001'))
+      throw new Error('The saved row could not be verified. Open the Google Sheet before retrying.');
+    $('osd-saved-link').href=sheetRowLink(row);
+    $('osd-saved-link').hidden=false;
+    const missingAutomation=!trim(confirmed[0])||!trim(confirmed[1]);
+    notify('osd-complaint-feedback','Saved to Ops Issues C'+row+':H'+row+'.'+
+      (missingAutomation?' Warning: Issue ID / Raise Time is blank. Google Sheets API writes do not fire normal onEdit triggers; verify the Sheet automation.':''),'success');
+    $('osd-cid').value='';$('osd-feedback').value='';lookupMerchant();
+  }catch(err){notify('osd-complaint-feedback',err.message,'error')}
+  finally{busy=false;controls()}
+}
+$('osd-complaint-form').addEventListener('submit',submitComplaint);
+tabsSelect('monitor');controls();lookupMerchant();void restoreCsv();
