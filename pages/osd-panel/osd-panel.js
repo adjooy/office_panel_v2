@@ -1,10 +1,12 @@
 /* OSD Division - Sylhet · safe browser-only Google Sheets client.
-   Reads all six hubs, writes Active Q/AA for Barlekha and Ops Issues C:H. */
+   Reads all six hubs, writes Active Q/T/AA/AB for Barlekha and Ops Issues C:H. */
 const SHEET_ID='1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4';
 const OWN='Moulvibazar-Barlekha';
 const HUBS=['Moulvibazar-Barlekha','Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
 const ACTIVE_ID=2010372462, OPS_ID=897493425;
 const STATUSES=['Pending','In progress','Completed','Not possible','Critical issue'];
+const FINAL_RESPONSES=['Delivered','Return','Paid Return','Price Change','Partial','Exchange'];
+const VALIDATIONS=['Valid','Invalid','Duplicate','No proper info'];
 const SCOPE='https://www.googleapis.com/auth/spreadsheets';
 const $=id=>document.getElementById(id);
 const trim=v=>String(v??'').trim();
@@ -63,8 +65,8 @@ async function verifyStructure(){
     if(tabs.get(name)?.sheetId!==id)throw new Error(name+' tab is missing or its identity changed.');
   }
   opsGridRows=tabs.get('Ops Issues').gridProperties?.rowCount||5000;
-  const [a,o]=await Promise.all([getValues('Active','A1:AA1'),getValues('Ops Issues','A1:H1')]);
-  for(const [col,header] of [[0,'Issue ID'],[3,'Consignment ID'],[7,'Concern Hub'],[16,'Layer 1 Response (HUB Incharge)'],[26,'Ops Status']])
+  const [a,o]=await Promise.all([getValues('Active','A1:AB1'),getValues('Ops Issues','A1:H1')]);
+  for(const [col,header] of [[0,'Issue ID'],[3,'Consignment ID'],[7,'Concern Hub'],[16,'Layer 1 Response (HUB Incharge)'],[19,'Final Response'],[26,'Ops Status'],[27,'Validation']])
     if(trim(a[0]?.[col])!==header)throw new Error('Active header changed: '+header);
   for(const [col,header] of [[2,'Consignment ID'],[3,'Merchant Name'],[4,'Issue Category'],[5,'Issue Sub Category'],[6,'HUB Feedback'],[7,'HUB Name']])
     if(trim(o[0]?.[col])!==header)throw new Error('Ops Issues header changed: '+header);
@@ -166,7 +168,7 @@ function renderIssues(){
     if(hub!=='all'&&x.hub!==hubIndex(hub))return false;
     if(mode==='new'&&!x.newIssue)return false;
     if(mode==='active'&&x.closed)return false;
-    return !query||[x.id,x.cid,...[4,7,9,10,11,16,26].map(i=>x.data[i]||'')].some(s=>lower(s).includes(query));
+    return !query||[x.id,x.cid,...[4,7,9,10,11,16,19,26,27].map(i=>x.data[i]||'')].some(s=>lower(s).includes(query));
   });
   $('osd-results-count').textContent=matches.length+' issue'+(matches.length===1?'':'s');
   const out=$('osd-issues');out.replaceChildren();
@@ -183,7 +185,7 @@ function renderIssues(){
     if(x.newIssue)badge.append(node('span','New / Unpicked','osd-pill new'));
     badge.append(node('span',trim(r[26])||'No Ops Status','osd-pill'));top.append(badge);card.append(top);
     const details=node('div','','osd-issue-grid');
-    for(const [label,val] of [['Issue ID',x.id],['Raised',r[1]||'—'],['Category',r[9]||'—'],['Subcategory',r[10]||'—'],['Status',r[8]||r[21]||'—'],['Merchant',r[4]||'—']])
+    for(const [label,val] of [['Issue ID',x.id],['Raised',r[1]||'—'],['Category',r[9]||'—'],['Subcategory',r[10]||'—'],['Status',r[8]||r[21]||'—'],['Merchant',r[4]||'—'],['Final Response',r[19]||'Not set'],['Validation',r[27]||'Invalid (default)']])
       details.append(issueDetail(label,val));
     card.append(details,node('div',r[11]||'No issue details provided.','osd-issue-description'),
       node('p','Layer 1 Response: '+(r[16]||'Not answered yet'),'osd-issue-feedback'));
@@ -192,46 +194,92 @@ function renderIssues(){
     out.append(card);
   }
 }
+/* Selection defaults are used only for blank cells; preexisting values are preserved. */
 function issueEditor(issue){
   const r=issue.data,section=node('div','','osd-issue-actions');
   const fields=node('div','','osd-inline-fields');
   const qLabel=node('label','Layer 1 Response (Q)'),q=document.createElement('textarea');
   q.value=r[16]||'';q.rows=2;q.maxLength=2000;qLabel.append(q);
-  const aLabel=node('label','Ops Status (AA)'),status=document.createElement('select');
+  const statusLabel=node('label','Ops Status (AA)'),status=document.createElement('select');
   for(const v of STATUSES)status.add(new Option(v,v));
-  if(!STATUSES.includes(r[26])&&trim(r[26]))status.add(new Option('Existing: '+r[26]+' (select a valid status)',r[26]));
-  status.value=trim(r[26])||'Pending';aLabel.append(status);
-  fields.append(qLabel,aLabel);section.append(fields);
+  if(trim(r[26])&&!STATUSES.includes(r[26]))status.add(new Option('Existing: '+r[26],r[26]));
+  status.value=trim(r[26])||'Pending';statusLabel.append(status);
+
+  const finalLabel=node('label','Final Response (T)'),finalSelect=document.createElement('select');
+  finalSelect.add(new Option('Select Final Response',''));
+  for(const response of FINAL_RESPONSES)finalSelect.add(new Option(response,response));
+  if(trim(r[19])&&!FINAL_RESPONSES.includes(r[19]))
+    finalSelect.add(new Option('Existing: '+r[19]+' (unchanged)',r[19]));
+  finalSelect.value=trim(r[19])||'';finalLabel.append(finalSelect);
+
+  const validationLabel=node('label','Validation (AB)'),validation=document.createElement('select');
+  for(const value of VALIDATIONS)validation.add(new Option(value,value));
+  if(trim(r[27])&&!VALIDATIONS.includes(r[27]))
+    validation.add(new Option('Existing: '+r[27]+' (unchanged)',r[27]));
+  validation.value=trim(r[27])||'Invalid';validationLabel.append(validation);
+  fields.append(qLabel,statusLabel,finalLabel,validationLabel);section.append(fields);
+
   const actions=node('div','','osd-row-buttons');
   const pick=node('button','Pick / In Progress','btn btn-light'),save=node('button','Save Update','btn btn-primary');
   pick.type=save.type='button';pick.hidden=!issue.newIssue;
   const info=node('p','','osd-row-note');info.setAttribute('role','status');
-  async function commit(response,ops){
-    if(!connected()){info.textContent='Reconnect Google first.';return;}
-    if(!trim(response)){info.textContent='Layer 1 Response cannot be empty.';info.dataset.tone='error';return;}
-    if(!STATUSES.includes(ops)){info.textContent='Status not allowed by Sheet validation.';info.dataset.tone='error';return;}
-    if(!confirm('Save '+issue.cid+' in Active row '+issue.row+'?'))return;
+
+  async function commit(next){
+    if(!connected()){info.textContent='Reconnect Google first.';info.dataset.tone='error';return;}
+    const selected={
+      16:trim(next.response),19:trim(next.final),26:trim(next.ops),27:trim(next.validation)
+    };
+    const old={16:trim(r[16]),19:trim(r[19]),26:trim(r[26]),27:trim(r[27])};
+    // A previously saved nonstandard Final Response remains unchanged until changed explicitly.
+    if(selected[19]&&selected[19]!==old[19]&&!FINAL_RESPONSES.includes(selected[19])){
+      info.textContent='Select a valid Final Response.';info.dataset.tone='error';return;
+    }
+    if(selected[26]!==old[26]&&!STATUSES.includes(selected[26])){
+      info.textContent='Select an allowed Ops Status.';info.dataset.tone='error';return;
+    }
+    if(selected[27]!==old[27]&&!VALIDATIONS.includes(selected[27])){
+      info.textContent='Select a valid Validation value.';info.dataset.tone='error';return;
+    }
+    const updates=[16,19,26,27].filter(index=>selected[index]!==old[index]);
+    if(!updates.length){
+      info.textContent='No changes to save.';info.dataset.tone='';return;
+    }
+    if(!confirm('Save '+issue.cid+' in Active row '+issue.row+'?\n'+
+      updates.map(i=>({16:'Layer 1 Response (Q)',19:'Final Response (T)',26:'Ops Status (AA)',27:'Validation (AB)'})[i]+': '+(selected[i]||'(blank)')).join('\n')))
+      return;
     busy=true;controls();pick.disabled=save.disabled=true;
     try{
-      const latest=(await getValues('Active','A'+issue.row+':AA'+issue.row))[0]||[];
+      const latest=(await getValues('Active','A'+issue.row+':AB'+issue.row))[0]||[];
       if(trim(latest[0])!==issue.id||cidKey(latest[3])!==issue.cid||hubIndex(latest[7])!==0||
-        trim(latest[16])!==trim(r[16])||trim(latest[26])!==trim(r[26]))
-        throw new Error('Issue changed in Sheet. Click Check Now before updating.');
+        [16,19,26,27].some(index=>trim(latest[index])!==old[index]))
+        throw new Error('This issue changed in Sheet. Click Check Now before updating.');
       const pos=issue.row-1;
-      await api(':batchUpdate',{requests:[
-        {updateCells:{start:{sheetId:ACTIVE_ID,rowIndex:pos,columnIndex:16},rows:[{values:[{userEnteredValue:{stringValue:trim(response)}}]}],fields:'userEnteredValue'}},
-        {updateCells:{start:{sheetId:ACTIVE_ID,rowIndex:pos,columnIndex:26},rows:[{values:[{userEnteredValue:{stringValue:ops}}]}],fields:'userEnteredValue'}}
-      ]},'POST');
-      r[16]=trim(response);r[26]=ops;issue.newIssue=false;issue.closed=closed(r);
-      q.value=r[16];status.value=ops;pick.hidden=true;
-      info.textContent='Saved to Active Q / AA.';info.dataset.tone='success';
-      renderSummary();renderIssues();message('Saved '+issue.cid+' in Active Q and AA.','success');
-    }catch(err){info.textContent=err.message;info.dataset.tone='error'}
-    finally{busy=false;controls();pick.disabled=save.disabled=false}
+      await api(':batchUpdate',{requests:updates.map(columnIndex=>({
+        updateCells:{
+          start:{sheetId:ACTIVE_ID,rowIndex:pos,columnIndex},
+          rows:[{values:[{userEnteredValue:{stringValue:selected[columnIndex]}}]}],
+          fields:'userEnteredValue'
+        }
+      }))},'POST');
+      for(const index of updates)r[index]=selected[index];
+      issue.newIssue=unpicked(r);issue.closed=closed(r);
+      info.textContent='Saved '+updates.map(i=>({16:'Q',19:'T',26:'AA',27:'AB'})[i]).join(', ')+' to Active.';
+      info.dataset.tone='success';
+      renderSummary();renderIssues();
+      message('Saved '+issue.cid+' — '+updates.map(i=>({16:'Q',19:'T',26:'AA',27:'AB'})[i]).join(', ')+'.','success');
+    }catch(err){
+      info.textContent=err.message;info.dataset.tone='error';
+    }finally{busy=false;controls();pick.disabled=save.disabled=false;}
   }
-  pick.addEventListener('click',()=>commit('Checking Bhai','In progress'));
-  save.addEventListener('click',()=>commit(q.value,status.value));
-  actions.append(pick,save);section.append(actions,info);return section;
+
+  pick.addEventListener('click',()=>commit({
+    response:'Checking Bhai',final:finalSelect.value,ops:'In progress',validation:validation.value
+  }));
+  save.addEventListener('click',()=>commit({
+    response:q.value,final:finalSelect.value,ops:status.value,validation:validation.value
+  }));
+  actions.append(pick,save);section.append(actions,info);
+  return section;
 }
 async function checkNow(){
   if(busy||!connected()){message('Connect Google Sheet first.','error');return;}
@@ -240,7 +288,7 @@ async function checkNow(){
     const meta=await api('?fields='+encodeURIComponent('sheets(properties(sheetId,title,gridProperties(rowCount)))'));
     const active=meta.sheets?.find(x=>x.properties?.title==='Active')?.properties;
     if(active?.sheetId!==ACTIVE_ID)throw new Error('Active tab was changed.');
-    const rows=await getValues('Active','A1:AA'+(active.gridProperties?.rowCount||1888));
+    const rows=await getValues('Active','A1:AB'+(active.gridProperties?.rowCount||1888));
     if(rows[0]?.[3]!=='Consignment ID'||rows[0]?.[7]!=='Concern Hub')throw new Error('Active sheet header changed.');
     issues=parseActive(rows);lastCheck=Date.now();
     $('osd-last-check').textContent='Last checked: '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'}).format(new Date(lastCheck));
