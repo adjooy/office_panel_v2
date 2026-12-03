@@ -76,7 +76,6 @@ const googleSession = window.ADGoogleSheetsAuth.create({
 let matchingParcel = null;
 let searchBy = 'mobile';
 let saving = false;
-let connecting = false;
 let importSequence = 0;
 
 for (const [key, label] of Object.entries(statuses)) statusInput.add(new Option(label, key));
@@ -355,7 +354,7 @@ function renderButtons() {
   connectButton.disabled = saving || googleSession.pending;
   connectButton.textContent = googleSession.pending ? 'Connecting…' :
     connected() ? '✓ Google Sheet Connected · Reconnect' : 'Connect Google Sheet';
-  submitButton.disabled = saving || connecting || !connected() || !matchingParcel || !statusInput.value || !selectedReason();
+  submitButton.disabled = saving || googleSession.pending || !connected() || !matchingParcel || !statusInput.value || !selectedReason();
   submitButton.textContent = saving ? 'Saving…' : 'Save to Sheet';
 }
 
@@ -515,7 +514,7 @@ async function submit(event) {
 el('sheet-link').value = settings.link ?? '';
 el('oauth-client').value = settings.clientId ?? '';
 el('save-settings').addEventListener('click', () => {
-  if (connecting) return;
+  if (googleSession.pending) return;
   const previous = settings;
   settings = { link: el('sheet-link').value.trim(), clientId: el('oauth-client').value.trim() };
   if (!configured()) {
