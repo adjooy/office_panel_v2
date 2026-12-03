@@ -83,3 +83,23 @@
 @media(max-width:1250px){.osd-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.osd-complaint-grid{grid-template-columns:minmax(0,1fr)}.osd-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.osd-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.osd-search-label{grid-column:1/-1}}
 @media(max-width:600px){.osd-page{padding:14px 13px 80px!important}.osd-head-actions{width:100%;justify-content:flex-start}.osd-head-actions button{flex:1}#osd-connection{text-align:left}.osd-summary{gap:8px}.osd-hub-card{padding:12px}.osd-issue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.osd-issue-actions .osd-inline-fields{grid-template-columns:1fr}.osd-complaint-form{grid-template-columns:1fr}.osd-complaint-form>.osd-wide,.osd-lookup-msg{grid-column:1/-1}}
+
+/* Barlekha four-field update and read-only group-copy toolbar. */
+.osd-copy-bar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 11px;
+  padding:12px 13px;margin:0 0 9px;background:#f2f6fd;
+  border:1px solid #dce6f6;border-radius:11px
+}
+.osd-copy-bar .btn{min-height:38px;white-space:normal;font-size:12px}
+.osd-copy-bar .btn:disabled{opacity:.54;cursor:not-allowed}
+.osd-copy-status{flex:1;min-width:135px;font-size:12px;color:#486184;line-height:1.5}
+.osd-copy-status[data-tone="success"]{color:#17684b}
+.osd-copy-status[data-tone="error"]{color:#b3293f}
+.osd-issue-actions .osd-row-buttons{margin-top:10px}
+.osd-issue-actions .osd-inline-fields label{align-self:start}
+.osd-issue-actions .osd-inline-fields select{min-height:42px}
+@media(max-width:600px){
+  .osd-copy-bar{padding:10px}
+  .osd-copy-bar .btn{flex:1 1 145px}
+  .osd-copy-status{flex:1 1 100%}
+}
