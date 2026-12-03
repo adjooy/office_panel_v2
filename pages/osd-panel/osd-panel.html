@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OSD Issue & Complaint Panel · AD JOY PANEL</title>
+<link rel="stylesheet" href="../../assets/css/base.css">
+<link rel="stylesheet" href="../../assets/css/panel-theme.css">
+<link rel="stylesheet" href="osd-panel.css?v=20261203-osd-launch-1">
+<script defer src="https://accounts.google.com/gsi/client"></script>
+<script type="module" src="osd-panel.js?v=20261203-osd-launch-1"></script>
+</head><body><main class="page-content osd-page">
+  <header class="page-head osd-head">
+    <div><span class="osd-eyebrow">MOULVIBAZAR · OPERATIONS</span>
+      <h1 class="page-title">OSD Issue & Complaint Panel</h1>
+      <p class="page-sub">Six hub issue monitor · Barlekha issue updates · New Ops complaints</p>
+      <a class="osd-sheet-link" href="https://docs.google.com/spreadsheets/d/1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4/edit" target="_blank" rel="noopener noreferrer">Open source OSD Google Sheet ↗</a>
+    </div>
+    <div class="osd-head-actions">
+      <button id="osd-connect" type="button" class="btn btn-light">Connect Google Sheet</button>
+      <button id="osd-check" type="button" class="btn btn-primary">↻ Check Now</button>
+      <p id="osd-connection" role="status" aria-live="polite">Not connected yet.</p>
+    </div>
+  </header>
+
+  <section class="osd-summary-area">
+    <div class="osd-section-head"><div><h2>Six Hub Overview</h2><p>New / Unpicked issues needing Layer 1 response in Active sheet</p></div>
+      <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div>
+    <div id="osd-summary" class="osd-summary">
+      <div class="osd-empty">Connect Google Sheet, then click Check Now.</div>
+    </div>
+  </section>
+
+  <nav class="osd-tabs" role="tablist" aria-label="OSD tools">
+    <button id="osd-tab-monitor" class="osd-tab is-active" role="tab" aria-controls="osd-panel-monitor" aria-selected="true" type="button">Issue Monitor</button>
+    <button id="osd-tab-complaint" class="osd-tab" role="tab" aria-controls="osd-panel-complaint" aria-selected="false" type="button">New Complaint</button>
+  </nav>
+
+  <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
+    <div class="card osd-section">
+      <div class="osd-section-head"><div><h2>Active Issues</h2>
+        <p>Barlekha can update Layer 1 Response and Ops Status. Other five hubs are read-only.</p></div>
+        <span class="osd-count" id="osd-results-count">0 issues</span>
+      </div>
+      <div class="osd-filters">
+        <label>Hub<select id="osd-hub-filter"><option value="all">All six hubs</option></select></label>
+        <label>Issue Filter<select id="osd-state-filter">
+          <option value="new">New / Unpicked</option>
+          <option value="active">All open issues</option>
+          <option value="all">All statuses</option>
+        </select></label>
+        <label class="osd-search-label">Search by CID / Issue Details<input id="osd-search" type="search" placeholder="Search CID, merchant, issue..."></label>
+      </div>
+      <p class="osd-explanation">“New / Unpicked” means no Layer 1 Response yet and not completed. Check Now reads the Sheet; it does not automatically edit any hub.</p>
+      <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
+    </div>
+  </section>
+
+  <section id="osd-panel-complaint" role="tabpanel" aria-labelledby="osd-tab-complaint" class="osd-panel" hidden>
+    <div class="osd-complaint-grid">
+      <section class="card osd-section">
+        <div class="osd-section-head"><div><h2>Upload Parcel CSV</h2><p>CSV is retained in this browser until replaced by another upload.</p></div></div>
+        <input id="osd-csv" type="file" accept=".csv,text/csv" aria-label="Upload parcel CSV">
+        <p id="osd-csv-feedback" class="osd-hint" role="status">Upload a CSV containing Consignment ID and Merchant Name.</p>
+        <div id="osd-column-picker" class="osd-columns" hidden>
+          <label>CID Column<select id="osd-column-cid"></select></label>
+          <label>Merchant Name Column<select id="osd-column-merchant"></select></label>
+        </div>
+        <p id="osd-csv-stored" class="osd-hint" role="status"></p>
+      </section>
+      <section class="card osd-section">
+        <div class="osd-section-head"><div><h2>Create OSD Complaint</h2>
+          <p>Writes only columns C:H of the <strong>Ops Issues</strong> tab.</p></div></div>
+        <form id="osd-complaint-form" class="osd-complaint-form">
+          <label>Consignment ID<input id="osd-cid" type="text" required autocomplete="off" spellcheck="false" placeholder="Enter CID after uploading CSV"></label>
+          <label>Merchant Name<input id="osd-merchant" type="text" readonly required placeholder="Automatically filled from CSV"></label>
+          <p class="osd-lookup-msg" id="osd-merchant-feedback" role="status"></p>
+          <label>Issue Category<select id="osd-category" required><option value="">Select Category</option></select></label>
+          <label>Issue Sub Category<select id="osd-subcategory" required disabled><option value="">Select Sub Category</option></select></label>
+          <label class="osd-wide">HUB Feedback / Complaint Details<textarea id="osd-feedback" rows="4" maxlength="5000" required placeholder="Write your complaint in Bangla, Banglish or English"></textarea></label>
+          <label class="osd-wide">Hub Name<input type="text" id="osd-own-hub" readonly value="Moulvibazar-Barlekha"></label>
+          <p class="osd-explanation osd-wide">Before saving, the panel checks the CID in Ops Issues. If a complaint already exists, it will not create a duplicate; incomplete entries can be completed after review. Sheet formulas, validations and other columns stay untouched.</p>
+          <button id="osd-submit-complaint" type="submit" class="btn btn-primary osd-wide" disabled>Submit Complaint to Sheet</button>
+          <p id="osd-complaint-feedback" class="osd-wide osd-hint" role="status" aria-live="polite"></p>
+          <a id="osd-saved-link" class="osd-wide osd-sheet-link" hidden target="_blank" rel="noopener noreferrer">Open saved complaint row ↗</a>
+        </form>
+      </section>
+    </div>
+  </section>
+
+  <details class="osd-settings" id="osd-settings">
+    <summary>Google Connection Settings</summary>
+    <div class="card osd-settings-content">
+      <p class="osd-hint">The OAuth Client ID from IP Call Verification is reused automatically when available. This panel uses the currently provided OSD sheet only.</p>
+      <label>Google OAuth Web Client ID<input id="osd-client-id" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
+      <button id="osd-save-settings" class="btn btn-light" type="button">Save Client ID</button>
+      <p id="osd-settings-feedback" role="status"></p>
+    </div>
+  </details>
+</main></body></html>
