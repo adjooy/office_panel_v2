@@ -1101,6 +1101,16 @@ html, body {
       <button
         type="button"
         class="dash-tool"
+        data-open="pages/osd-panel/osd-panel.html"
+        style="--tint:#eaf2ff;--tone:#345db7"
+      >
+        <span class="tool-icon" aria-hidden="true">◈</span>
+        <strong>OSD Issue Panel</strong>
+      </button>
+
+      <button
+        type="button"
+        class="dash-tool"
         data-open="pages/return-hold-verification/return-hold-verification.html"
         style="--tint:#fff5dd;--tone:#bc8a1e"
       >
@@ -2591,6 +2601,9 @@ function initPanel() {
           }
           if (page === 'pages/rider-km-tracker/rider-km-tracker.html') {
             target.searchParams.set('v', '20261126-km-edit-scroll-1');
+          }
+          if (page === 'pages/osd-panel/osd-panel.html') {
+            target.searchParams.set('v', '20261203-osd-launch-1');
           }
           if (page === 'pages/ip-call-verification/ip-call-verification.html') {
             target.searchParams.set('v', 'english-custom-reason');
