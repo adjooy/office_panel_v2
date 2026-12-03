@@ -4,9 +4,31 @@
 <title>OSD Issue & Complaint Panel · AD JOY PANEL</title>
 <link rel="stylesheet" href="../../assets/css/base.css">
 <link rel="stylesheet" href="../../assets/css/panel-theme.css">
-<link rel="stylesheet" href="osd-panel.css?v=20261203-osd-launch-1">
+<link rel="stylesheet" href="osd-panel.css?v=20261203-osd-repair-2">
 <script defer src="https://accounts.google.com/gsi/client"></script>
-<script type="module" src="osd-panel.js?v=20261203-osd-launch-1"></script>
+<script defer src="osd-panel.js?v=20261203-osd-repair-2"></script>
+<script>
+  window.__osdPanelBooted = false;
+  window.addEventListener('error', function(e) {
+    var name = (e && e.filename) || (e && e.target && e.target.src) || '';
+    if (!String(name).includes('osd-panel.js')) return;
+    var status = document.getElementById('osd-connection');
+    if (status && !window.__osdPanelBooted) {
+      status.textContent = 'OSD JavaScript failed to load or run. Latest GitHub Pages deployment may not be published yet.';
+      status.style.color = '#b4233a';
+    }
+  }, true);
+  window.addEventListener('load', function() {
+    setTimeout(function() {
+      if (window.__osdPanelBooted) return;
+      var status = document.getElementById('osd-connection');
+      if (status) {
+        status.textContent = 'OSD Panel code has not loaded. Check GitHub Pages deployment status, then hard-refresh.';
+        status.style.color = '#b4233a';
+      }
+    }, 800);
+  });
+</script>
 </head><body><main class="page-content osd-page">
   <header class="page-head osd-head">
     <div><span class="osd-eyebrow">MOULVIBAZAR · OPERATIONS</span>
