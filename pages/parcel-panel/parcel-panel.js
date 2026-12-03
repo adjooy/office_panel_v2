@@ -44,6 +44,7 @@ const fname = document.getElementById('fname');
 const statusEl = document.getElementById('status');
 const resetBtn = document.getElementById('resetBtn');
 let parcelManualImportStarted=false;
+let parcelImportVersion=0;
 
 fileInput.addEventListener('change', e => {
   if (e.target.files[0]) {
@@ -104,7 +105,8 @@ function resetCSV() {
 
 /* CSV PROCESSING */
 
-function handleFile(file,fromShared=false) {
+function handleFile(file,fromShared=false,importedAt=null) {
+  const version=++parcelImportVersion;
   resetCSV();
 
   fname.textContent = file.name;
@@ -115,6 +117,7 @@ function handleFile(file,fromShared=false) {
     encoding: 'UTF-8',
 
     complete: res => {
+      if(version!==parcelImportVersion)return;
       const rows = (res.data || []).filter(r =>
         r['Consignment Id'] &&
         r['Consignment Id'].trim()
@@ -178,7 +181,7 @@ function handleFile(file,fromShared=false) {
         }
         localStorage.setItem('opsLatestParcelSnapshot', JSON.stringify({
           version: 1,
-          importedAt: new Date().toISOString(),
+          importedAt: importedAt || new Date().toISOString(),
           fileName: String(file.name).slice(0, 120),
           ...counters
         }));
@@ -197,6 +200,7 @@ function handleFile(file,fromShared=false) {
     },
 
     error: err => {
+      if(version!==parcelImportVersion)return;
       statusEl.textContent = 'CSV error: ' + err.message;
       statusEl.style.display = 'block';
     }
@@ -997,7 +1001,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
   try{
     const saved=await window.ADSharedParcelCSV.getFile();
     if(!saved||parcelManualImportStarted)return;
-    handleFile(saved.file,true);
+    handleFile(saved.file,true,saved.record.importedAt);
     fname.textContent=saved.record.name+' · Loaded from Dashboard';
   }catch(error){
     console.warn('Shared CSV unavailable in Parcel Panel:',error.message);
