@@ -217,9 +217,10 @@ function renderSummary(){
     const group=issues.filter(row=>row.hub===i);
     const count=group.filter(row=>row.newIssue).length;
     const card=node('button','','osd-hub-card'+(i===0?' osd-own':''));
-    card.type='button';card.append(node('strong',hub),node('span',String(count),'osd-hub-new'),node('small','New / Unpicked · '+group.length+' total'));
+    card.type='button';card.append(node('strong',hub),node('span',String(group.length),'osd-hub-new'),node('small','Total issues · '+count+' New / Unpicked'));
     card.addEventListener('click',()=>{
-      $('osd-hub-filter').value=hub;$('osd-state-filter').value='new';
+      // Selecting a hub must not silently change the status filter to New.
+      $('osd-hub-filter').value=hub;
       tabsSelect('monitor');renderIssues();$('osd-issues').scrollIntoView({behavior:'smooth',block:'start'});
     });out.append(card);
   }
@@ -227,12 +228,21 @@ function renderSummary(){
 function issueDetail(label,value){
   const wrap=node('div');wrap.append(node('small',label),node('span',value));return wrap;
 }
+/* Status filtering uses the exact Ops Status (AA) value for named statuses;
+   All Issues is never reduced to only unpicked issues. */
+function matchesIssueStatus(issue,filter){
+  if(filter==='all')return true;
+  if(filter==='new')return issue.newIssue;
+  if(filter==='active')return !issue.closed;
+  const value=lower(issue.data[26]).replace(/\s+/g,'_');
+  return ['pending','in_progress','completed','not_possible','critical_issue'].includes(filter)
+    &&value===filter;
+}
 function renderIssues(){
   const hub=$('osd-hub-filter').value,mode=$('osd-state-filter').value,query=lower($('osd-search').value);
   const matches=issues.filter(x=>{
     if(hub!=='all'&&x.hub!==hubIndex(hub))return false;
-    if(mode==='new'&&!x.newIssue)return false;
-    if(mode==='active'&&x.closed)return false;
+    if(!matchesIssueStatus(x,mode))return false;
     return !query||[x.id,x.cid,...[4,7,9,10,11,16,19,26,27].map(i=>x.data[i]||'')].some(s=>lower(s).includes(query));
   });
   $('osd-results-count').textContent=matches.length+' issue'+(matches.length===1?'':'s');
