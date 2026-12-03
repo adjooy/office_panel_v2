@@ -161,8 +161,12 @@ for(const [tab,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-compl
   });
 }
 for(const hub of HUBS)$('osd-hub-filter').add(new Option(hub,hub));
-for(const id of ['osd-hub-filter','osd-state-filter','osd-search'])
+for(const id of ['osd-hub-filter','osd-search'])
   $(id).addEventListener(id==='osd-search'?'input':'change',renderIssues);
+$('osd-state-filter').addEventListener('change',()=>{
+  renderSummary();
+  renderIssues();
+});
 /* Group-ready messages for the other five hubs: read-only, no Sheet writes. */
 function groupMessage(hub,items,onlyNew=false){
   const content=items.map((issue,index)=>{
@@ -230,13 +234,24 @@ $('osd-copy-selected-hub').addEventListener('click',()=>{
 });
 function renderSummary(){
   const out=$('osd-summary');out.replaceChildren();
+  const filter=$('osd-state-filter'),mode=filter.value;
+  const label=filter.selectedOptions?.[0]?.textContent?.trim()||
+    ({new:'New / Unpicked',all:'All Issues',pending:'Pending',in_progress:'In Progress',
+      completed:'Completed',not_possible:'Not Possible',critical_issue:'Critical Issue',
+      active:'Not Completed / Open'})[mode]||mode;
+  $('osd-overview-status').textContent='Showing '+label+' issues across all six hubs';
   for(const [i,hub] of HUBS.entries()){
     const group=issues.filter(row=>row.hub===i);
-    const count=group.filter(row=>row.newIssue).length;
+    const shown=group.filter(row=>matchesIssueStatus(row,mode)).length;
+    const fresh=group.filter(row=>row.newIssue).length;
     const card=node('button','','osd-hub-card'+(i===0?' osd-own':''));
-    card.type='button';card.append(node('strong',hub),node('span',String(group.length),'osd-hub-new'),node('small','Total issues · '+count+' New / Unpicked'));
+    card.type='button';
+    card.append(node('strong',hub),
+      node('span',String(shown),'osd-hub-new'),
+      node('small',label+' · '+group.length+' total · '+fresh+' new'));
+    card.title=hub+': '+shown+' '+label+' issue(s)';
     card.addEventListener('click',()=>{
-      // Selecting a hub must not silently change the status filter to New.
+      // Hub selection preserves the user's chosen Issue Status filter.
       $('osd-hub-filter').value=hub;
       tabsSelect('monitor');renderIssues();$('osd-issues').scrollIntoView({behavior:'smooth',block:'start'});
     });out.append(card);
