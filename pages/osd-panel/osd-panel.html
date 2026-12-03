@@ -4,9 +4,9 @@
 <title>OSD Issue & Complaint Panel · AD JOY PANEL</title>
 <link rel="stylesheet" href="../../assets/css/base.css">
 <link rel="stylesheet" href="../../assets/css/panel-theme.css">
-<link rel="stylesheet" href="osd-panel.css?v=20261203-osd-repair-2">
+<link rel="stylesheet" href="osd-panel.css?v=20261203-osd-final-validation-copy-1">
 <script defer src="https://accounts.google.com/gsi/client"></script>
-<script defer src="osd-panel.js?v=20261203-osd-repair-2"></script>
+<script defer src="osd-panel.js?v=20261203-osd-final-validation-copy-1"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -59,7 +59,7 @@
   <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
     <div class="card osd-section">
       <div class="osd-section-head"><div><h2>Active Issues</h2>
-        <p>Barlekha can update Layer 1 Response and Ops Status. Other five hubs are read-only.</p></div>
+        <p>Barlekha can update Layer 1 Response (Q), Final Response (T), Ops Status (AA) and Validation (AB). Other five hubs are read-only.</p></div>
         <span class="osd-count" id="osd-results-count">0 issues</span>
       </div>
       <div class="osd-filters">
@@ -71,7 +71,12 @@
         </select></label>
         <label class="osd-search-label">Search by CID / Issue Details<input id="osd-search" type="search" placeholder="Search CID, merchant, issue..."></label>
       </div>
-      <p class="osd-explanation">“New / Unpicked” means no Layer 1 Response yet and not completed. Check Now reads the Sheet; it does not automatically edit any hub.</p>
+      <div class="osd-copy-bar">
+        <button id="osd-copy-other-hubs" type="button" class="btn btn-light" disabled>Copy Other 5 Hubs · New Issues</button>
+        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy Selected Hub</button>
+        <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
+      </div>
+      <p class="osd-explanation">“New / Unpicked” means no Layer 1 Response yet and not completed. Check Now reads the Sheet; it does not automatically edit any hub. Copy buttons create group-ready text without changing the Sheet.</p>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>
