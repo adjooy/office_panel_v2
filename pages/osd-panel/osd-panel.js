@@ -116,7 +116,7 @@ function connect(){
   }
   message('Connecting to Google…');
   // Start the OAuth request synchronously from this button click, not after an await.
-  const request=auth.connect({interactive:true,force:!connected()});
+  const request=auth.connect({interactive:true,force:true});
   void request.then(async ok=>{
     if(!ok){message(auth.error||'Reconnect required.','error');return;}
     try{await finishGoogleConnection();}
