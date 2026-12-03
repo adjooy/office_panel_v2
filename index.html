@@ -2698,11 +2698,17 @@ function initPanel() {
           if (page === 'pages/rider-km-tracker/rider-km-tracker.html') {
             target.searchParams.set('v', '20261126-km-edit-scroll-1');
           }
+          if (page === 'pages/parcel-panel/parcel-panel.html') {
+            target.searchParams.set('v', '20261203-shared-csv-1');
+          }
+          if (page === 'pages/return-hold-verification/return-hold-verification.html') {
+            target.searchParams.set('v', '20261203-shared-csv-1');
+          }
           if (page === 'pages/osd-panel/osd-panel.html') {
-            target.searchParams.set('v', '20261203-osd-filter-overview-1');
+            target.searchParams.set('v', '20261203-shared-csv-1');
           }
           if (page === 'pages/ip-call-verification/ip-call-verification.html') {
-            target.searchParams.set('v', '20261203-shared-auth-1');
+            target.searchParams.set('v', '20261203-shared-csv-1');
           }
           return target.href;
         })()
