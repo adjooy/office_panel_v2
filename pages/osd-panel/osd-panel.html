@@ -4,10 +4,10 @@
 <title>OSD Issue & Complaint Panel · AD JOY PANEL</title>
 <link rel="stylesheet" href="../../assets/css/base.css">
 <link rel="stylesheet" href="../../assets/css/panel-theme.css">
-<link rel="stylesheet" href="osd-panel.css?v=20261203-shared-auth-1">
+<link rel="stylesheet" href="osd-panel.css?v=20261203-osd-filter-overview-1">
 <script defer src="https://accounts.google.com/gsi/client"></script>
-<script defer src="../../assets/js/google-sheets-auth.js?v=20261203-shared-auth-1"></script>
-<script defer src="osd-panel.js?v=20261203-shared-auth-1"></script>
+<script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
+<script defer src="osd-panel.js?v=20261203-osd-filter-overview-1"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -45,7 +45,7 @@
   </header>
 
   <section class="osd-summary-area">
-    <div class="osd-section-head"><div><h2>Six Hub Overview</h2><p>All OSD issues for six Moulvibazar hubs · select a hub and filter by status</p></div>
+    <div class="osd-section-head"><div><h2>Six Hub Overview</h2><p id="osd-overview-status">Showing New / Unpicked issues across all six hubs</p></div>
       <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div>
     <div id="osd-summary" class="osd-summary">
       <div class="osd-empty">Connect Google Sheet, then click Check Now.</div>
@@ -66,8 +66,8 @@
       <div class="osd-filters">
         <label>Hub<select id="osd-hub-filter"><option value="all">All six hubs</option></select></label>
         <label>Issue Status (Ops Status)<select id="osd-state-filter">
-          <option value="all" selected>All Issues</option>
-          <option value="new">New / Unpicked</option>
+          <option value="new" selected>New / Unpicked</option>
+          <option value="all">All Issues</option>
           <option value="pending">Pending</option>
           <option value="in_progress">In Progress</option>
           <option value="completed">Completed</option>
@@ -82,7 +82,7 @@
         <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy Selected Hub · New Issues</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">All Issues is the default. Filter by Ops Status (AA), or select New / Unpicked for issues without a Layer 1 response. Completed / Solved issues remain visible under All Issues. Copy buttons still copy only new/unpicked issues and never change the Sheet.</p>
+      <p class="osd-explanation">New / Unpicked is the default. The six Hub Overview counts follow the selected Issue Status filter; All Issues shows every issue, including Completed. Copy buttons still copy only new/unpicked issues and never change the Sheet.</p>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>
