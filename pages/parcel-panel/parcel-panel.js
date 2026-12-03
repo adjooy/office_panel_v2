@@ -43,10 +43,12 @@ const dropzone = document.getElementById('dropzone');
 const fname = document.getElementById('fname');
 const statusEl = document.getElementById('status');
 const resetBtn = document.getElementById('resetBtn');
+let parcelManualImportStarted=false;
 
 fileInput.addEventListener('change', e => {
   if (e.target.files[0]) {
-    handleFile(e.target.files[0]);
+    parcelManualImportStarted=true;
+    handleFile(e.target.files[0],false);
   }
 });
 
@@ -68,7 +70,8 @@ dropzone.addEventListener('drop', e => {
   const file = e.dataTransfer.files[0];
 
   if (file) {
-    handleFile(file);
+    parcelManualImportStarted=true;
+    handleFile(file,false);
   }
 });
 
@@ -101,7 +104,7 @@ function resetCSV() {
 
 /* CSV PROCESSING */
 
-function handleFile(file) {
+function handleFile(file,fromShared=false) {
   resetCSV();
 
   fname.textContent = file.name;
@@ -184,6 +187,13 @@ function handleFile(file) {
       }
 
       render();
+      if(!fromShared&&window.ADSharedParcelCSV){
+        void window.ADSharedParcelCSV.put(file).catch(error=>{
+          console.warn('Shared CSV was not saved:',error.message);
+          statusEl.textContent='Parcel loaded, but shared CSV save failed: '+error.message;
+          statusEl.style.display='block';
+        });
+      }
     },
 
     error: err => {
@@ -980,3 +990,16 @@ document.addEventListener(
 
   }
 );
+
+/* AUTO-RESTORE DASHBOARD SHARED CSV */
+window.addEventListener('DOMContentLoaded',async()=>{
+  if(!window.ADSharedParcelCSV||parcelManualImportStarted)return;
+  try{
+    const saved=await window.ADSharedParcelCSV.getFile();
+    if(!saved||parcelManualImportStarted)return;
+    handleFile(saved.file,true);
+    fname.textContent=saved.record.name+' · Loaded from Dashboard';
+  }catch(error){
+    console.warn('Shared CSV unavailable in Parcel Panel:',error.message);
+  }
+});
