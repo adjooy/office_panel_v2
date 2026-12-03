@@ -109,7 +109,7 @@ async function finishGoogleConnection(){
 }
 function connect(){
   const clientId=trim($('osd-client-id').value||settings.clientId);
-  if(!/^\\d[\\w-]*\\.apps\\.googleusercontent\\.com$/.test(clientId)){
+  if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId)){
     $('osd-settings').open=true;
     notify('osd-settings-feedback','Use the Google OAuth Web Client ID from IP Call Verification.','error');
     return;
@@ -125,7 +125,7 @@ function connect(){
 }
 function restoreGoogleSession(){
   const clientId=trim($('osd-client-id').value||settings.clientId);
-  if(!/^\\d[\\w-]*\\.apps\\.googleusercontent\\.com$/.test(clientId))return;
+  if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId))return;
   // Same-origin dashboard navigation reuses an unexpired memory-only token.
   // After a full reload, GIS may require a real user gesture/popup.
   void auth.connect({interactive:false}).then(async ok=>{
