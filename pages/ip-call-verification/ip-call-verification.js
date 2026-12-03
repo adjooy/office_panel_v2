@@ -64,12 +64,19 @@ let csvSaveVersion = 0;
 let parcelIndex = new Map();
 let mobileIndex = new Map();
 let conflicts = new Set();
-let access = null;
+let verifiedSheet = false;
+const googleSession = window.ADGoogleSheetsAuth.create({
+  clientId: () => settings.clientId,
+  scope,
+  onChange: state => {
+    renderButtons();
+    if (!state.connected && state.error) feedback('save-feedback', state.error, 'error');
+  }
+});
 let matchingParcel = null;
 let searchBy = 'mobile';
 let saving = false;
 let connecting = false;
-let connectionTimer;
 let importSequence = 0;
 
 for (const [key, label] of Object.entries(statuses)) statusInput.add(new Option(label, key));
@@ -329,7 +336,7 @@ function configured() {
 }
 
 function connected() {
-  return Boolean(access && access.expiresAt > Date.now());
+  return verifiedSheet && googleSession.valid();
 }
 
 function selectedReason() {
@@ -345,80 +352,80 @@ function renderButtons() {
   el('custom-reason-field').hidden = !isCustom;
   customReason.required = isCustom;
   customReason.disabled = saving || !isCustom;
-  connectButton.disabled = saving || connecting || connected();
-  connectButton.textContent = connected() ? '✓ Google Sheet Connected' : connecting ? 'Connecting…' : 'Connect Google Sheet';
+  connectButton.disabled = saving || googleSession.pending;
+  connectButton.textContent = googleSession.pending ? 'Connecting…' :
+    connected() ? '✓ Google Sheet Connected · Reconnect' : 'Connect Google Sheet';
   submitButton.disabled = saving || connecting || !connected() || !matchingParcel || !statusInput.value || !selectedReason();
   submitButton.textContent = saving ? 'Saving…' : 'Save to Sheet';
 }
 
+async function verifyConnectedSheet() {
+  const id = spreadsheetId(settings.link);
+  const meta = await sheetsRequest(id, `?fields=${sheetFields}`);
+  if (!barlekhaTab(meta)) throw new Error('The Moulvibazar-Barlekha tab was not found in this spreadsheet.');
+  verifiedSheet = true;
+  feedback('save-feedback', 'Connected to the Moulvibazar-Barlekha tab.', 'success');
+  renderButtons();
+}
 function connect() {
   if (!configured()) {
     el('sheet-settings').open = true;
     feedback('settings-feedback', 'Save the Google Sheet URL and OAuth Client ID.', 'error');
     return;
   }
-  const oauth = window.google?.accounts?.oauth2;
-  if (!oauth) {
-    feedback('save-feedback', 'Google sign-in failed to load. Refresh the page and try again.', 'error');
-    return;
-  }
-  function failed() {
-    window.clearTimeout(connectionTimer);
-    connecting = false;
-    feedback('save-feedback', 'Google connection failed. Try again with an account that can edit the sheet.', 'error');
-    renderButtons();
-  }
-  connecting = true;
-  renderButtons();
-  connectionTimer = window.setTimeout(failed, 120000);
-  try {
-    oauth.initTokenClient({
-      client_id: settings.clientId,
-      scope,
-      include_granted_scopes: false,
-      async callback(response) {
-        if (!response.access_token || !oauth.hasGrantedAllScopes(response, scope)) {
-          failed();
-          return;
-        }
-        window.clearTimeout(connectionTimer);
-        access = { token: response.access_token, expiresAt: Date.now() + Number(response.expires_in) * 1000 };
-        try {
-          const id = spreadsheetId(settings.link);
-          const meta = await sheetsRequest(id, `?fields=${sheetFields}`);
-          if (!barlekhaTab(meta)) throw new Error('The Moulvibazar-Barlekha tab was not found in this spreadsheet.');
-          feedback('save-feedback', 'Connected to the Moulvibazar-Barlekha tab.', 'success');
-          const currentAccess = access;
-          window.setTimeout(() => {
-            if (access === currentAccess) renderButtons();
-          }, Number(response.expires_in) * 1000 + 100);
-        } catch (error) {
-          access = null;
-          feedback('save-feedback', error.message, 'error');
-        } finally {
-          connecting = false;
-          renderButtons();
-        }
-      },
-      error_callback: failed
-    }).requestAccessToken({ prompt: 'select_account' });
-  } catch {
-    failed();
-  }
+  feedback('save-feedback', 'Connecting to Google Sheet…');
+  // Start GIS directly in this button click; browsers may block popups after awaits.
+  const request = googleSession.connect({ interactive: true, force: !googleSession.valid() });
+  void request.then(async granted => {
+    if (!granted) {
+      verifiedSheet = false;
+      feedback('save-feedback', googleSession.error || 'Google sign-in requires reconnect.', 'error');
+      renderButtons();
+      return;
+    }
+    try { await verifyConnectedSheet(); }
+    catch (error) {
+      verifiedSheet = false;
+      feedback('save-feedback', error.message, 'error');
+    } finally { renderButtons(); }
+  }).catch(error => feedback('save-feedback', error.message, 'error'));
 }
-
+function restoreGoogleConnection() {
+  if (!configured()) return;
+  // Reuse an unexpired access token from this same-origin dashboard session.
+  // On a full refresh, Google may still require a user-initiated login.
+  void googleSession.connect({ interactive: false }).then(async granted => {
+    if (!granted) {
+      verifiedSheet = false;
+      feedback('save-feedback', 'Google session needs your approval. Click Connect Google Sheet.', 'error');
+      renderButtons();
+      return;
+    }
+    try { await verifyConnectedSheet(); }
+    catch (error) {
+      verifiedSheet = false;
+      feedback('save-feedback', error.message, 'error');
+      renderButtons();
+    }
+  }).catch(error => feedback('save-feedback', error.message, 'error'));
+}
+window.addEventListener('load', restoreGoogleConnection);
 async function sheetsRequest(id, path, body) {
+  const token = googleSession.token();
+  if (!token) throw new Error('Google session expired. Click Connect Google Sheet.');
   const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
-      Authorization: `Bearer ${access.token}`,
+      Authorization: `Bearer ${token}`,
       ...(body ? { 'Content-Type': 'application/json' } : {})
     },
     body: body ? JSON.stringify(body) : undefined
   });
   if (response.status === 401) {
-    access = null;
-    throw new Error('Your Google session expired. Reconnect to continue.');
+    googleSession.invalidate();
+    verifiedSheet = false;
+    renderButtons();
+    throw new Error('Google session expired or was revoked. Click Connect Google Sheet.');
   }
   if (response.status === 403) throw new Error('Check edit access for your Google account and confirm that the Sheets API is enabled.');
   if (!response.ok) throw new Error('Could not reach the sheet. Try again if the save is not confirmed.');
@@ -523,7 +530,7 @@ el('save-settings').addEventListener('click', () => {
   } catch {
     feedback('settings-feedback', 'Settings are available until this page is closed.');
   }
-  access = null;
+  verifiedSheet = false;
   savedRowLink.hidden = true;
   feedback('save-feedback');
   renderButtons();
