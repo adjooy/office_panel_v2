@@ -20,13 +20,21 @@ const notify=(id,value='',tone='')=>{const n=$(id);n.textContent=value;n.dataset
 const settings=(()=>{try{return JSON.parse(localStorage.getItem('osdPanelSettings:v1')||'{}')||{}}catch{return {}}})();
 if(!settings.clientId){try{settings.clientId=JSON.parse(localStorage.getItem('ipCallVerificationSettings')||'{}')?.clientId||''}catch{}}
 $('osd-client-id').value=settings.clientId||'';
-let token=null,expires=0,connecting=false,busy=false,issues=[],lastCheck=0;
+let busy=false,issues=[],lastCheck=0;
+const auth=window.ADGoogleSheetsAuth.create({
+  clientId:()=>trim($('osd-client-id').value||settings.clientId),
+  scope:SCOPE,
+  onChange:state=>{
+    controls();
+    if(!state.connected&&state.error)message(state.error,'error');
+  }
+});
 let csvRows=[],csvName='',csvColumns={cid:'',merchant:''},parcels=new Map(),conflicts=new Set(),csvDb=null,categoryMap=new Map(),opsRows=[],opsGridRows=5000;
-const connected=()=>Boolean(token&&Date.now()+15000<expires);
+const connected=()=>auth.valid();
 function controls(){
-  $('osd-connect').disabled=busy||connecting;
-  $('osd-connect').textContent=connecting?'Connecting…':connected()?'✓ Google Connected':'Connect Google Sheet';
-  $('osd-check').disabled=busy||connecting||!connected();
+  $('osd-connect').disabled=busy||auth.pending;
+  $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
+  $('osd-check').disabled=busy||auth.pending||!connected();
   $('osd-check').textContent=busy?'Working…':'↻ Check Now';
   $('osd-submit-complaint').disabled=busy||!connected()||!parcels.size||!categoryMap.size;
 }
@@ -38,7 +46,7 @@ function settingsSave(){
   if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(id)){
     notify('osd-settings-feedback','Enter a valid Web OAuth Client ID.','error');return;
   }
-  settings.clientId=id;token=null;expires=0;
+  settings.clientId=id;
   try{localStorage.setItem('osdPanelSettings:v1',JSON.stringify({clientId:id}))}catch{}
   notify('osd-settings-feedback','Saved Google OAuth Client ID in this browser.','success');controls();
 }
@@ -46,11 +54,11 @@ $('osd-save-settings').addEventListener('click',settingsSave);
 async function api(path,body=null,method='GET'){
   if(!connected())throw new Error('Google session expired. Connect again.');
   const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+path,{
-    method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
+    method,headers:{Authorization:'Bearer '+auth.token(),...(body?{'Content-Type':'application/json'}:{})},
     ...(body?{body:JSON.stringify(body)}:{})
   });
   const data=await res.json().catch(()=>({}));
-  if(res.status===401){token=null;expires=0;controls();throw new Error('Google session expired. Connect again.')}
+  if(res.status===401){auth.invalidate();controls();throw new Error('Google session expired or was revoked. Click Reconnect.')}
   if(!res.ok)throw new Error(data.error?.message||'Google Sheets request failed ('+res.status+').');
   return data;
 }
@@ -92,32 +100,41 @@ function renderSubcategories(){
   $('osd-subcategory').disabled=!values.length;
 }
 $('osd-category').addEventListener('change',renderSubcategories);
+async function finishGoogleConnection(){
+  await verifyStructure();
+  await loadCategories();
+  message('Connected to OSD Division - Sylhet.','success');
+  // Preserve chosen Hub/Status filters while refreshing today's live sheet.
+  await checkNow();
+}
 function connect(){
   const clientId=trim($('osd-client-id').value||settings.clientId);
-  if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId)){
-    $('osd-settings').open=true;notify('osd-settings-feedback','Use the OAuth Web Client ID from IP Call Verification.','error');return;
+  if(!/^\\d[\\w-]*\\.apps\\.googleusercontent\\.com$/.test(clientId)){
+    $('osd-settings').open=true;
+    notify('osd-settings-feedback','Use the Google OAuth Web Client ID from IP Call Verification.','error');
+    return;
   }
-  const oauth=window.google?.accounts?.oauth2;
-  if(!oauth){message('Google Sign-In did not load. Refresh page.','error');return;}
-  connecting=true;controls();message('Connecting to Google…');
-  try{
-    oauth.initTokenClient({
-      client_id:clientId,scope:SCOPE,include_granted_scopes:false,
-      async callback(result){
-        connecting=false;
-        if(!result.access_token){message('Google access was not granted.','error');controls();return;}
-        token=result.access_token;expires=Date.now()+Number(result.expires_in||3600)*1000;
-        try{
-          await verifyStructure();await loadCategories();
-          message('Connected. Ready to check issues and create complaints.','success');
-          if(!lastCheck)await checkNow();
-        }catch(err){token=null;expires=0;message(err.message,'error')}
-        finally{controls()}
-      },
-      error_callback(){connecting=false;controls();message('Google connection failed.','error')}
-    }).requestAccessToken({prompt:'select_account'});
-  }catch(e){connecting=false;controls();message(e.message,'error')}
+  message('Connecting to Google…');
+  // Start the OAuth request synchronously from this button click, not after an await.
+  const request=auth.connect({interactive:true,force:!connected()});
+  void request.then(async ok=>{
+    if(!ok){message(auth.error||'Reconnect required.','error');return;}
+    try{await finishGoogleConnection();}
+    catch(err){message(err.message,'error');}
+  }).catch(err=>message(err.message,'error'));
 }
+function restoreGoogleSession(){
+  const clientId=trim($('osd-client-id').value||settings.clientId);
+  if(!/^\\d[\\w-]*\\.apps\\.googleusercontent\\.com$/.test(clientId))return;
+  // Same-origin dashboard navigation reuses an unexpired memory-only token.
+  // After a full reload, GIS may require a real user gesture/popup.
+  void auth.connect({interactive:false}).then(async ok=>{
+    if(!ok){message('Google session needs your approval. Click Connect Google Sheet.','error');return;}
+    try{await finishGoogleConnection();}
+    catch(err){message(err.message,'error');}
+  }).catch(err=>message(err.message,'error'));
+}
+window.addEventListener('load',restoreGoogleSession);
 $('osd-connect').addEventListener('click',connect);
 function closed(r){
   return [8,21,26].some(i=>['completed','solved','resolved','closed'].includes(lower(r[i])));
