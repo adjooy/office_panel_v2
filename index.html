@@ -11,6 +11,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
 
 <style>
 
@@ -1206,9 +1207,16 @@ html, body {
         </div>
 
 
-        <!-- LAST IMPORTED PARCEL CSV (NOT REALTIME) -->
-        <section class="workspace-card workspace-snapshot" aria-label="Last imported CSV summary">
-          <div class="workspace-label">Last imported parcel CSV</div>
+        <!-- SHARED PARCEL CSV + LOCAL SNAPSHOT -->
+        <section class="workspace-card workspace-snapshot" aria-label="Browser-local shared CSV upload">
+          <div class="workspace-label">Shared Parcel CSV · All Panels</div>
+          <strong id="sharedCsvTitle">No shared CSV uploaded</strong>
+          <div class="workspace-account" id="sharedCsvInfo">Upload once here. Parcel, IP Call, OSD and Backlogs will load this file automatically.</div>
+          <label class="shared-csv-upload" for="sharedCsvUpload">⇪ Upload / Replace CSV</label>
+          <input id="sharedCsvUpload" type="file" accept=".csv,text/csv" aria-label="Upload shared parcel CSV">
+          <div class="workspace-account" id="sharedCsvStatus" role="status" aria-live="polite">Stored only in this browser until replaced.</div>
+          <hr class="shared-csv-divider">
+          <div class="workspace-label">Last Parcel Summary (Not Live)</div>
           <strong id="snapshotTitle">No CSV imported yet</strong>
           <div class="workspace-account" id="snapshotTime">
             Import a CSV in Parcel Panel to see a summary here.
@@ -1411,8 +1419,8 @@ function renderParcelSnapshot() {
   get('snapshotMetrics').hidden = !valid;
   get('snapshotClear').hidden = !valid;
   if (!valid) {
-    get('snapshotTitle').textContent = 'No CSV imported yet';
-    get('snapshotTime').textContent = 'Import a CSV in Parcel Panel to see a summary here.';
+    get('snapshotTitle').textContent = 'Summary not calculated yet';
+    get('snapshotTime').textContent = 'Open Parcel Panel to calculate the summary from the saved CSV.';
     get('snapshotOther').textContent = '';
     return;
   }
@@ -1441,6 +1449,62 @@ document.getElementById('snapshotClear').addEventListener('click', () => {
 window.addEventListener('storage', e => {
   if (e.key === 'opsLatestParcelSnapshot') renderParcelSnapshot();
 });
+
+/* =========================================================
+   DASHBOARD SHARED PARCEL CSV – browser-local IndexedDB
+========================================================= */
+async function refreshSharedCsvCard() {
+  const title=document.getElementById('sharedCsvTitle');
+  const info=document.getElementById('sharedCsvInfo');
+  if(!window.ADSharedParcelCSV){
+    title.textContent='Shared CSV feature unavailable';
+    info.textContent='Reload the dashboard to activate local CSV storage.';
+    return;
+  }
+  try {
+    const record=await window.ADSharedParcelCSV.get();
+    if(!record){
+      title.textContent='No shared CSV uploaded';
+      info.textContent='Upload once here. Parcel, IP Call, OSD and Backlogs will load it by default.';
+      return;
+    }
+    title.textContent=record.name;
+    const date=new Date(record.importedAt);
+    const when=Number.isNaN(date.getTime())?'Previously saved':
+      date.toLocaleString('en-GB',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'});
+    info.textContent='Saved '+when+' · '+Math.round(record.bytes/1024).toLocaleString('en-US')+
+      ' KB · Available to Parcel, IP Call, OSD and Backlogs on this browser.';
+  }catch(error){
+    title.textContent='Shared CSV could not be read';
+    info.textContent='Browser storage permission or capacity may be unavailable.';
+  }
+}
+document.getElementById('sharedCsvUpload').addEventListener('change',async event=>{
+  const input=event.currentTarget,file=input.files?.[0];
+  if(!file)return;
+  const status=document.getElementById('sharedCsvStatus');
+  input.disabled=true;
+  status.textContent='Saving CSV locally…';
+  try{
+    await window.ADSharedParcelCSV.put(file);
+    try{localStorage.removeItem('opsLatestParcelSnapshot');}catch{}
+    renderParcelSnapshot();
+    status.textContent='✓ '+file.name+' saved. All four CSV panels will load it on opening.';
+    await refreshSharedCsvCard();
+  }catch(error){
+    status.textContent='CSV was not replaced: '+error.message;
+  }finally{
+    input.value='';
+    input.disabled=false;
+  }
+});
+window.addEventListener('storage',event=>{
+  if(event.key==='opsLatestParcelSnapshot')renderParcelSnapshot();
+});
+window.addEventListener(window.ADSharedParcelCSV?.channel||'adjoy-shared-parcel-csv-updated',()=>{
+  void refreshSharedCsvCard();
+});
+void refreshSharedCsvCard();
 
 /* =========================================================
    FIREBASE CONFIGURATION
