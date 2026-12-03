@@ -374,7 +374,7 @@ function connect() {
   }
   feedback('save-feedback', 'Connecting to Google Sheet…');
   // Start GIS directly in this button click; browsers may block popups after awaits.
-  const request = googleSession.connect({ interactive: true, force: !googleSession.valid() });
+  const request = googleSession.connect({ interactive: true, force: true });
   void request.then(async granted => {
     if (!granted) {
       verifiedSheet = false;
