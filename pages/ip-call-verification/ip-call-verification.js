@@ -246,6 +246,32 @@ async function saveCsv() {
 }
 
 async function restoreCsv() {
+  const version=importSequence;
+  // Shared dashboard CSV takes priority over older panel-only IndexedDB data.
+  try {
+    if(window.ADSharedParcelCSV){
+      const shared=await window.ADSharedParcelCSV.get();
+      if(version!==importSequence||csvRows.length)return;
+      if(shared?.raw){
+        const rows=parseCsv(shared.raw);
+        csvRows=rows;csvName=shared.name;
+        pickColumns(csvRows[0]);
+        indexParcels();
+        if(parcelIndex.size){
+          lookup();
+          feedback('csv-cache-feedback','Loaded Dashboard CSV · '+csvName,'success');
+        }else{
+          csvRows=[];csvName='';
+          feedback('csv-cache-feedback',
+            'Dashboard CSV does not include usable CID and customer mobile columns. Upload a compatible CSV here.','error');
+        }
+        return;
+      }
+    }
+  }catch(error){
+    feedback('csv-cache-feedback','Cannot load Dashboard CSV: '+error.message,'error');
+    return;
+  }
   try {
     const database = await openCsvDatabase();
     const saved = await new Promise((resolve, reject) => {
@@ -277,8 +303,13 @@ async function readFile(file) {
     pickColumns(csvRows[0]);
     indexParcels();
     lookup();
-    if (parcelIndex.size) void saveCsv();
-    else feedback('csv-cache-feedback');
+    if (parcelIndex.size) {
+      void saveCsv();
+      if(window.ADSharedParcelCSV){
+        void window.ADSharedParcelCSV.put(file).catch(error=>
+          feedback('csv-cache-feedback','Saved in IP Call but not shared: '+error.message,'error'));
+      }
+    } else feedback('csv-cache-feedback');
     if (parcelIndex.size && !mobileInput.value && !cidInput.value) mobileInput.focus();
   } catch (error) {
     if (importId !== importSequence) return;
