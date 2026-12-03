@@ -457,3 +457,4 @@ async function submitComplaint(event){
 }
 $('osd-complaint-form').addEventListener('submit',submitComplaint);
 tabsSelect('monitor');controls();lookupMerchant();void restoreCsv();
+window.__osdPanelBooted = true;
