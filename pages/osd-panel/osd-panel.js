@@ -30,6 +30,7 @@ const auth=window.ADGoogleSheetsAuth.create({
   }
 });
 let csvRows=[],csvName='',csvColumns={cid:'',merchant:''},parcels=new Map(),conflicts=new Set(),csvDb=null,categoryMap=new Map(),opsRows=[],opsGridRows=5000;
+let csvImportSequence=0;
 const connected=()=>auth.valid();
 function controls(){
   $('osd-connect').disabled=busy||auth.pending;
@@ -501,11 +502,12 @@ async function storeCsv(){
   }catch{notify('osd-csv-stored','CSV could not be saved locally; it remains available in this session.','error')}
 }
 async function restoreCsv(){
+  const sequence=csvImportSequence;
   // Prefer the latest Dashboard CSV over any older OSD-specific import.
   try{
     if(window.ADSharedParcelCSV){
       const shared=await window.ADSharedParcelCSV.get();
-      if(csvRows.length)return;
+      if(sequence!==csvImportSequence||csvRows.length)return;
       if(shared?.raw){
         const rows=parseCsv(shared.raw);
         csvRows=rows;csvName=shared.name;
@@ -530,7 +532,7 @@ async function restoreCsv(){
       const req=db.transaction('csv').objectStore('csv').get('latest');
       req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
     });
-    if(!data?.rows?.length||csvRows.length)return;
+    if(sequence!==csvImportSequence||!data?.rows?.length||csvRows.length)return;
     csvRows=data.rows;csvName=data.name;
     chooseColumns(csvRows[0],data.columns);
     indexParcels();notify('osd-csv-stored','Restored saved CSV: '+csvName,'success');
@@ -538,8 +540,10 @@ async function restoreCsv(){
 }
 async function loadCsv(file){
   if(!file)return;
+  const sequence=++csvImportSequence;
   try{
     const rows=parseCsv(await file.text());
+    if(sequence!==csvImportSequence)return;
     csvRows=rows;csvName=file.name;
     chooseColumns(csvRows[0]);indexParcels();
     if(parcels.size){
