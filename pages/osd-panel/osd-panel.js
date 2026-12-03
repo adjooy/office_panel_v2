@@ -147,7 +147,7 @@ for(const hub of HUBS)$('osd-hub-filter').add(new Option(hub,hub));
 for(const id of ['osd-hub-filter','osd-state-filter','osd-search'])
   $(id).addEventListener(id==='osd-search'?'input':'change',renderIssues);
 /* Group-ready messages for the other five hubs: read-only, no Sheet writes. */
-function groupMessage(hub,items){
+function groupMessage(hub,items,onlyNew=false){
   const content=items.map((issue,index)=>{
     const row=issue.data;
     const lines=[
@@ -159,13 +159,13 @@ function groupMessage(hub,items){
     ];
     return lines.join('\n');
   }).join('\n\n');
-  return '*'+hub+' — New/Unpicked OSD Issues ('+items.length+')*\n\n'+content+
+  return '*'+hub+' — '+(onlyNew?'New/Unpicked ':'')+'OSD Issues ('+items.length+')*\n\n'+content+
     '\n\nPlease check these issues and update the OSD sheet.';
 }
 function copyGroups(indices){
   return indices.map(i=>{
     const group=issues.filter(issue=>issue.hub===i&&issue.newIssue);
-    return group.length?groupMessage(HUBS[i],group):'';
+    return group.length?groupMessage(HUBS[i],group,true):'';
   }).filter(Boolean).join('\n\n------------------------------\n\n');
 }
 async function copyText(textValue,label){
@@ -304,7 +304,7 @@ function issueEditor(issue){
     };
     const old={16:trim(r[16]),19:trim(r[19]),26:trim(r[26]),27:trim(r[27])};
     // A previously saved nonstandard Final Response remains unchanged until changed explicitly.
-    if(selected[19]&&selected[19]!==old[19]&&!FINAL_RESPONSES.includes(selected[19])){
+    if(selected[19]!==old[19]&&!FINAL_RESPONSES.includes(selected[19])){
       info.textContent='Select a valid Final Response.';info.dataset.tone='error';return;
     }
     if(selected[26]!==old[26]&&!STATUSES.includes(selected[26])){
