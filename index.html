@@ -898,6 +898,31 @@ html, body {
 
 }
 
+
+/* Mail Tools is one top-level button; existing child routes stay intact. */
+#appRoot .ops-menu .mail-tools-menu{position:relative;flex:0 0 auto;min-width:0;z-index:1}
+#appRoot .ops-menu .mail-tools-menu[open]{z-index:60}
+#appRoot .ops-menu .mail-tools-menu>summary{list-style:none;display:flex;align-items:center;gap:6px;padding:8px 10px;cursor:pointer;white-space:nowrap;border:1px solid #dce3f2;border-radius:8px;background:#f5f7fd;color:#2b3c65;font:650 12px system-ui;user-select:none}
+#appRoot .ops-menu .mail-tools-menu>summary::-webkit-details-marker{display:none}
+#appRoot .ops-menu .mail-tools-menu>summary:hover{background:#e9edfc}
+#appRoot .ops-menu .mail-tools-menu>summary:focus-visible{outline:3px solid #809cff;outline-offset:2px}
+#appRoot .ops-menu .mail-tools-menu .mail-tools-options{position:absolute;top:calc(100% + 9px);left:0;z-index:400;display:grid;grid-template-columns:1fr;gap:6px;min-width:210px;padding:9px;background:#fff;border:1px solid #e0e7f4;border-radius:12px;box-shadow:0 13px 28px #17244229}
+#appRoot .ops-menu .mail-tools-menu .mail-tools-options .dash-tool{display:flex;width:100%;justify-content:flex-start;text-align:left;box-sizing:border-box;min-height:40px}
+.shared-csv-upload{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;background:#435ee2;color:white;border-radius:9px;padding:10px 13px;cursor:pointer;font:700 12px system-ui;min-height:39px;box-sizing:border-box}
+.shared-csv-upload:hover{background:#324dcc}
+#sharedCsvUpload{display:block;max-width:100%;font-size:12px;color:#4e5f7e}
+#sharedCsvTitle{overflow-wrap:anywhere;color:#20365b}
+#sharedCsvStatus{min-height:16px}
+.shared-csv-divider{width:100%;margin:4px 0;border:0;border-top:1px solid #e5eaf4}
+@media(min-width:1201px){#appRoot .ops-topbar .ops-menu{overflow:visible}}
+@media(max-width:1200px){
+ #appRoot .ops-menu .mail-tools-menu{grid-column:1/-1;width:100%}
+ #appRoot .ops-menu .mail-tools-menu>summary{min-height:54px;box-sizing:border-box;padding:12px;border-radius:11px;font-size:13px}
+ #appRoot .ops-menu .mail-tools-menu .mail-tools-options{position:static;min-width:0;margin-top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none;gap:8px;width:100%;box-sizing:border-box}
+ #appRoot .ops-menu .mail-tools-menu .mail-tools-options .dash-tool{min-height:50px}
+}
+@media(max-width:460px){#appRoot .ops-menu .mail-tools-menu .mail-tools-options{grid-template-columns:1fr}}
+
 </style>
 </head>
 
@@ -1029,35 +1054,40 @@ html, body {
         <strong>Parcel Panel</strong>
       </button>
 
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/payment-mail/payment-mail.html"
-        style="--tint:#e7f8ee;--tone:#189b66"
-      >
-        <span class="tool-icon">৳</span>
-        <strong>Payment Mail</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/Pickup-Mail/index.html"
-        style="--tint:#fff1e4;--tone:#df8738"
-      >
-        <span class="tool-icon">P</span>
-        <strong>Pickup Mail</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/return-mail/return-mail.html"
-        style="--tint:#ffe9ee;--tone:#d85876"
-      >
-        <span class="tool-icon">↩</span>
-        <strong>Return Mail</strong>
-      </button>
+      <details id="mailToolsMenu" class="mail-tools-menu">
+        <summary aria-label="Mail Tools: Payment, Pickup and Return">✉ <strong>Mail Tools</strong> <span aria-hidden="true">▾</span></summary>
+        <div class="mail-tools-options">
+        <button
+          type="button"
+          class="dash-tool"
+          data-open="pages/payment-mail/payment-mail.html"
+          style="--tint:#e7f8ee;--tone:#189b66"
+        >
+          <span class="tool-icon">৳</span>
+          <strong>Payment Mail</strong>
+        </button>
+  
+        <button
+          type="button"
+          class="dash-tool"
+          data-open="pages/Pickup-Mail/index.html"
+          style="--tint:#fff1e4;--tone:#df8738"
+        >
+          <span class="tool-icon">P</span>
+          <strong>Pickup Mail</strong>
+        </button>
+  
+        <button
+          type="button"
+          class="dash-tool"
+          data-open="pages/return-mail/return-mail.html"
+          style="--tint:#ffe9ee;--tone:#d85876"
+        >
+          <span class="tool-icon">↩</span>
+          <strong>Return Mail</strong>
+        </button>
+        </div>
+      </details>
 
       <button
         type="button"
@@ -1566,6 +1596,8 @@ const MobileMenu = (() => {
 
   function close() {
     setOpen(false);
+    const detail=document.getElementById('mailToolsMenu');
+    if(detail)detail.open=false;
   }
 
   toggle.addEventListener('click', () => {
@@ -2753,6 +2785,17 @@ function initPanel() {
 
   }
 
+
+  document.addEventListener('click',event=>{
+    const detail=document.getElementById('mailToolsMenu');
+    if(detail?.open&&!detail.contains(event.target))detail.open=false;
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){
+      const detail=document.getElementById('mailToolsMenu');
+      if(detail?.open){detail.open=false;detail.querySelector('summary')?.focus();}
+    }
+  });
 
   /* NAVIGATE TO TOOL */
 
