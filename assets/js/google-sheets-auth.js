@@ -29,12 +29,15 @@
       if(timer!==null){window.clearTimeout(timer);timer=null;}
       if(disposed||!valid())return;
       const record=stored();
-      const ms=Math.max(1000,record.expiresAt-Date.now()-RENEW_EARLY_MS);
+      const target=autoFailed?record.expiresAt-SAFETY_MS:record.expiresAt-RENEW_EARLY_MS;
+      const ms=Math.max(1000,target-Date.now());
       timer=window.setTimeout(()=>{
         timer=null;
         if(disposed)return;
-        if(document.visibilityState==='hidden'){schedule();return;}
-        if(!autoFailed)void connect({interactive:false,force:true});
+        // A hidden tab may not renew. On return, the visibility handler checks expiry.
+        if(document.visibilityState==='hidden')return;
+        if(autoFailed){notify();return;}
+        void connect({interactive:false,force:true});
       },ms);
     }
     function invalidate(){
@@ -65,8 +68,11 @@
         if(done)return;
         done=true;
         if(expiryTimeout!==null)window.clearTimeout(expiryTimeout);
-        if(!ok){lastError=error||'Google needs you to reconnect.';if(isAuto)autoFailed=true;}
-        else{lastError='';autoFailed=false;schedule();}
+        if(!ok){
+          lastError=error||'Google needs you to reconnect.';
+          if(isAuto)autoFailed=true;
+          if(valid())schedule();
+        }else{lastError='';autoFailed=false;schedule();}
         const resolve=resolvePending;
         waiting=null;
         notify();
