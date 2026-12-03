@@ -501,6 +501,29 @@ async function storeCsv(){
   }catch{notify('osd-csv-stored','CSV could not be saved locally; it remains available in this session.','error')}
 }
 async function restoreCsv(){
+  // Prefer the latest Dashboard CSV over any older OSD-specific import.
+  try{
+    if(window.ADSharedParcelCSV){
+      const shared=await window.ADSharedParcelCSV.get();
+      if(csvRows.length)return;
+      if(shared?.raw){
+        const rows=parseCsv(shared.raw);
+        csvRows=rows;csvName=shared.name;
+        chooseColumns(csvRows[0]);indexParcels();
+        if(parcels.size){
+          notify('osd-csv-stored','Loaded Dashboard CSV: '+csvName,'success');
+        }else{
+          csvRows=[];csvName='';
+          notify('osd-csv-stored',
+            'Dashboard CSV does not include usable CID + Merchant Name columns. Upload a compatible CSV here.','error');
+        }
+        return;
+      }
+    }
+  }catch(error){
+    notify('osd-csv-stored','Could not read Dashboard CSV: '+error.message,'error');
+    return;
+  }
   try{
     const db=await openCsvDatabase();
     const data=await new Promise((resolve,reject)=>{
@@ -519,7 +542,13 @@ async function loadCsv(file){
     const rows=parseCsv(await file.text());
     csvRows=rows;csvName=file.name;
     chooseColumns(csvRows[0]);indexParcels();
-    if(parcels.size)await storeCsv();
+    if(parcels.size){
+      await storeCsv();
+      if(window.ADSharedParcelCSV){
+        try{await window.ADSharedParcelCSV.put(file)}
+        catch(error){notify('osd-csv-stored','CSV loaded here, but sharing failed: '+error.message,'error')}
+      }
+    }
   }catch(err){notify('osd-csv-feedback',err.message,'error')}
 }
 $('osd-csv').addEventListener('change',event=>{
