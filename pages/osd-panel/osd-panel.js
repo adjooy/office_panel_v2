@@ -615,27 +615,13 @@ async function submitComplaint(event){
   if(!(categoryMap.get(category)||[]).includes(sub)||!feedback){
     notify('osd-complaint-feedback','Select a valid Category, Sub Category and write HUB Feedback.','error');return;
   }
-  busy=true;controls();notify('osd-complaint-feedback','Checking Ops Issues for duplicates…');
+  busy=true;controls();notify('osd-complaint-feedback','Finding the next available complaint row…');
   try{
     const rows=await readComplaints();
-    const matches=complaintMatches(rows,cid);
-    if(matches.length>1)throw new Error('Multiple existing complaints found. Review this CID directly in Ops Issues.');
-    let row,values;
-    const incoming=[cid,merchant,category,sub,feedback,OWN];
-    if(matches.length){
-      const old=matches[0];row=old.row;
-      const previous=old.values.slice(2,8).map(trim);
-      if(previous.every(Boolean))
-        throw new Error('This CID already has a complete complaint at row '+row+'. Duplicate prevented.');
-      if(previous[5]&&hubKey(previous[5])!==hubKey(OWN))
-        throw new Error('Existing CID is owned by a different hub. Review row '+row+'.');
-      values=incoming.map((v,i)=>previous[i]||v);
-      if(!confirm('Incomplete complaint found at Ops Issues row '+row+'. Fill only blank C:H cells, preserving all existing values?'))return;
-    }else{
-      row=nextComplaintRow(rows);values=incoming;
-      if(!confirm('Submit complaint for '+cid+' / '+merchant+'?\n'+category+' > '+sub+
-        '\nOnly Ops Issues C'+row+':H'+row+' will be written.'))return;
-    }
+    const row=nextComplaintRow(rows);
+    const values=[cid,merchant,category,sub,feedback,OWN];
+    if(!confirm('Submit complaint for '+cid+' / '+merchant+'?\n'+category+' > '+sub+
+      '\nA new complaint will be added to Ops Issues C'+row+':H'+row+'.'))return;
     const expected=(rows[row-1]||[]).slice(0,8).map(trim);
     const latest=((await getValues('Ops Issues','A'+row+':H'+row))[0]||[]).slice(0,8).map(trim);
     if(JSON.stringify(expected)!==JSON.stringify(latest))
