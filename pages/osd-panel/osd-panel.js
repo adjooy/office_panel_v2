@@ -37,7 +37,7 @@ function controls(){
   $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
   $('osd-check').disabled=busy||auth.pending||!connected();
   $('osd-check').textContent=busy?'Working…':'↻ Check Now';
-  $('osd-submit-complaint').disabled=busy||!connected()||!parcels.size||!categoryMap.size;
+  $('osd-submit-complaint').disabled=busy||!connected()||!categoryMap.size;
 }
 function message(text,tone=''){
   notify('osd-connection',text,tone);
@@ -561,16 +561,20 @@ $('osd-csv').addEventListener('change',event=>{
 for(const field of ['cid','merchant'])$('osd-column-'+field).addEventListener('change',()=>{
   csvColumns[field]=$('osd-column-'+field).value;indexParcels();if(parcels.size)void storeCsv();
 });
+let merchantCid='', merchantEdited=false;
 function lookupMerchant(){
   const cid=cidKey($('osd-cid').value);
+  if(cid!==merchantCid){merchantCid=cid;merchantEdited=false;}
+  if(merchantEdited)return;
   $('osd-merchant').value=parcels.get(cid)||'';
   if(!cid)notify('osd-merchant-feedback','Enter a CID to auto-fill merchant name.');
-  else if(conflicts.has(cid))notify('osd-merchant-feedback','Conflicting merchant names for this CID in CSV. Correct the CSV.','error');
-  else if(!csvRows.length)notify('osd-merchant-feedback','Upload a parcel CSV first.','error');
-  else if(!parcels.has(cid))notify('osd-merchant-feedback','CID was not found in uploaded CSV.','error');
-  else notify('osd-merchant-feedback','Merchant name found in CSV.','success');
+  else if(conflicts.has(cid))notify('osd-merchant-feedback','Conflicting merchant names for this CID in CSV. Enter the correct merchant name manually.','error');
+  else if(!csvRows.length)notify('osd-merchant-feedback','Upload a parcel CSV or enter merchant name manually.','error');
+  else if(!parcels.has(cid))notify('osd-merchant-feedback','CID not found in CSV. Enter merchant name manually.','error');
+  else notify('osd-merchant-feedback','Merchant name found in CSV. You can edit it.','success');
 }
 $('osd-cid').addEventListener('input',lookupMerchant);
+$('osd-merchant').addEventListener('input',()=>{merchantEdited=true;notify('osd-merchant-feedback','Manual merchant name.');});
 /* Complaint submission intentionally touches C:H only, preserving A:B automation. */
 async function readComplaints(){
   const rows=await getValues('Ops Issues','A1:H'+opsGridRows);
@@ -598,15 +602,15 @@ function sheetRowLink(row){
 async function submitComplaint(event){
   event.preventDefault();
   if(busy||!connected()){notify('osd-complaint-feedback','Connect Google Sheet first.','error');return;}
-  const cid=cidKey($('osd-cid').value),merchant=parcels.get(cid);
+  const cid=cidKey($('osd-cid').value),merchant=trim($('osd-merchant').value);
   const category=$('osd-category').value,sub=$('osd-subcategory').value;
   const feedback=trim($('osd-feedback').value);
   $('osd-saved-link').hidden=true;
   if(!/^[FRCE][A-Z0-9]{10}$/.test(cid)||!/[0-9]/.test(cid)){
     notify('osd-complaint-feedback','Use a valid 11-character Consignment ID.','error');return;
   }
-  if(!merchant||conflicts.has(cid)){
-    notify('osd-complaint-feedback','Please select a CID with one matching merchant name in the CSV.','error');return;
+  if(!merchant){
+    notify('osd-complaint-feedback','Enter a merchant name.','error');return;
   }
   if(!(categoryMap.get(category)||[]).includes(sub)||!feedback){
     notify('osd-complaint-feedback','Select a valid Category, Sub Category and write HUB Feedback.','error');return;
@@ -647,7 +651,7 @@ async function submitComplaint(event){
     const missingAutomation=!trim(confirmed[0])||!trim(confirmed[1]);
     notify('osd-complaint-feedback','Saved to Ops Issues C'+row+':H'+row+'.'+
       (missingAutomation?' Warning: Issue ID / Raise Time is blank. Google Sheets API writes do not fire normal onEdit triggers; verify the Sheet automation.':''),'success');
-    $('osd-cid').value='';$('osd-feedback').value='';lookupMerchant();
+    $('osd-cid').value='';$('osd-feedback').value='';merchantEdited=false;lookupMerchant();
   }catch(err){notify('osd-complaint-feedback',err.message,'error')}
   finally{busy=false;controls()}
 }
