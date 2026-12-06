@@ -1,8 +1,8 @@
 /* OSD Division - Sylhet · safe browser-only Google Sheets client.
-   Reads all six hubs, writes Active Q/T/AA/AB for Barlekha and Ops Issues C:H. */
+   Picks issues and submits complaints for all six hubs. Barlekha also has manual issue updates. */
 const SHEET_ID='1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4';
 const OWN='Moulvibazar-Barlekha';
-const HUBS=['Moulvibazar-Barlekha','Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
+const HUBS=[OWN,'Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
 const ACTIVE_ID=2010372462, OPS_ID=897493425;
 const STATUSES=['Pending','In progress','Completed','Not possible','Critical issue'];
 const FINAL_RESPONSES=['Delivered','Return','Paid Return','Price Change','Partial','Exchange'];
@@ -38,6 +38,8 @@ function controls(){
   $('osd-check').disabled=busy||auth.pending||!connected();
   $('osd-check').textContent=busy?'Working…':'↻ Check Now';
   $('osd-submit-complaint').disabled=busy||!connected()||!categoryMap.size;
+  for(const button of $('osd-issues').querySelectorAll('.osd-pick-other'))
+    button.disabled=busy||!connected();
 }
 function message(text,tone=''){
   notify('osd-connection',text,tone);
@@ -161,7 +163,10 @@ for(const [tab,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-compl
     tabsSelect(newTab);$('osd-tab-'+newTab).focus();
   });
 }
-for(const hub of HUBS)$('osd-hub-filter').add(new Option(hub,hub));
+for(const hub of HUBS){
+  $('osd-hub-filter').add(new Option(hub,hub));
+  $('osd-own-hub').add(new Option(hub,hub,hub===OWN,hub===OWN));
+}
 for(const id of ['osd-hub-filter','osd-search'])
   $(id).addEventListener(id==='osd-search'?'input':'change',renderIssues);
 $('osd-state-filter').addEventListener('change',()=>{
@@ -304,11 +309,49 @@ function renderIssues(){
       const copy=node('button','Copy Issue Message','btn btn-light');
       copy.type='button';
       copy.addEventListener('click',()=>void copyText(groupMessage(HUBS[x.hub],[x]),x.cid+' issue'));
-      actions.append(copy,node('p','Read only: updates for this hub belong to its authorized team.','osd-row-note'));
+      const buttons=node('div','','osd-row-buttons');
+      if(x.newIssue){
+        const pick=node('button','Pick / In Progress','btn btn-primary osd-pick-other');
+        pick.type='button';pick.disabled=busy||!connected();
+        pick.addEventListener('click',()=>void pickOtherIssue(x));
+        buttons.append(pick);
+      }
+      buttons.append(copy);
+      actions.append(buttons);
       card.append(actions);
     }
     out.append(card);
   }
+}
+async function readActiveIssue(issue){
+  const latest=(await getValues('Active','A'+issue.row+':AB'+issue.row))[0]||[];
+  if(trim(latest[0])!==issue.id||cidKey(latest[3])!==issue.cid||hubIndex(latest[7])!==issue.hub)
+    throw new Error('This issue changed in Sheet. Click Check Now before updating.');
+  return latest;
+}
+async function writeActiveIssue(issue,changes){
+  await api(':batchUpdate',{requests:Object.entries(changes).map(([column,value])=>({
+    updateCells:{
+      start:{sheetId:ACTIVE_ID,rowIndex:issue.row-1,columnIndex:Number(column)},
+      rows:[{values:[{userEnteredValue:{stringValue:value}}]}],
+      fields:'userEnteredValue'
+    }
+  }))},'POST');
+  Object.assign(issue.data,changes);
+  issue.newIssue=unpicked(issue.data);issue.closed=closed(issue.data);
+  renderSummary();renderIssues();
+}
+async function pickOtherIssue(issue){
+  if(busy||!connected()||!issue.newIssue)return;
+  busy=true;controls();
+  try{
+    const latest=await readActiveIssue(issue);
+    if(!unpicked(latest)||trim(latest[26])!==trim(issue.data[26]))
+      throw new Error('This issue changed in Sheet. Click Check Now before picking.');
+    await writeActiveIssue(issue,{16:'Hub Informed',26:'In progress'});
+    message('Picked '+issue.cid+' for '+HUBS[issue.hub]+' · Hub Informed.','success');
+  }catch(err){message('Pick failed for '+issue.cid+': '+err.message,'error')}
+  finally{busy=false;controls()}
 }
 /* Selection defaults are used only for blank cells; preexisting values are preserved. */
 function issueEditor(issue){
@@ -341,6 +384,7 @@ function issueEditor(issue){
   const info=node('p','','osd-row-note');info.setAttribute('role','status');
 
   async function commit(next){
+    if(busy)return;
     if(!connected()){info.textContent='Reconnect Google first.';info.dataset.tone='error';return;}
     const selected={
       16:trim(next.response),19:trim(next.final),26:trim(next.ops),27:trim(next.validation)
@@ -365,23 +409,10 @@ function issueEditor(issue){
       return;
     busy=true;controls();pick.disabled=save.disabled=true;
     try{
-      const latest=(await getValues('Active','A'+issue.row+':AB'+issue.row))[0]||[];
-      if(trim(latest[0])!==issue.id||cidKey(latest[3])!==issue.cid||hubIndex(latest[7])!==0||
-        [16,19,26,27].some(index=>trim(latest[index])!==old[index]))
+      const latest=await readActiveIssue(issue);
+      if([16,19,26,27].some(index=>trim(latest[index])!==old[index]))
         throw new Error('This issue changed in Sheet. Click Check Now before updating.');
-      const pos=issue.row-1;
-      await api(':batchUpdate',{requests:updates.map(columnIndex=>({
-        updateCells:{
-          start:{sheetId:ACTIVE_ID,rowIndex:pos,columnIndex},
-          rows:[{values:[{userEnteredValue:{stringValue:selected[columnIndex]}}]}],
-          fields:'userEnteredValue'
-        }
-      }))},'POST');
-      for(const index of updates)r[index]=selected[index];
-      issue.newIssue=unpicked(r);issue.closed=closed(r);
-      info.textContent='Saved '+updates.map(i=>({16:'Q',19:'T',26:'AA',27:'AB'})[i]).join(', ')+' to Active.';
-      info.dataset.tone='success';
-      renderSummary();renderIssues();
+      await writeActiveIssue(issue,Object.fromEntries(updates.map(index=>[index,selected[index]])));
       message('Saved '+issue.cid+' — '+updates.map(i=>({16:'Q',19:'T',26:'AA',27:'AB'})[i]).join(', ')+'.','success');
     }catch(err){
       info.textContent=err.message;info.dataset.tone='error';
@@ -584,10 +615,6 @@ async function readComplaints(){
     if(trim(head[column])!==name)throw new Error('Ops Issues header changed: '+name+'. Submission cancelled.');
   return rows;
 }
-function complaintMatches(rows,cid){
-  return rows.slice(1).map((values,i)=>({row:i+2,values}))
-    .filter(x=>cidKey(x.values[2])===cid);
-}
 function nextComplaintRow(rows){
   let last=1;
   rows.forEach((values,index)=>{
@@ -604,7 +631,7 @@ async function submitComplaint(event){
   if(busy||!connected()){notify('osd-complaint-feedback','Connect Google Sheet first.','error');return;}
   const cid=cidKey($('osd-cid').value),merchant=trim($('osd-merchant').value);
   const category=$('osd-category').value,sub=$('osd-subcategory').value;
-  const feedback=trim($('osd-feedback').value);
+  const feedback=trim($('osd-feedback').value),hub=$('osd-own-hub').value;
   $('osd-saved-link').hidden=true;
   if(!/^[FRCE][A-Z0-9]{10}$/.test(cid)||!/[0-9]/.test(cid)){
     notify('osd-complaint-feedback','Use a valid 11-character Consignment ID.','error');return;
@@ -615,13 +642,16 @@ async function submitComplaint(event){
   if(!(categoryMap.get(category)||[]).includes(sub)||!feedback){
     notify('osd-complaint-feedback','Select a valid Category, Sub Category and write HUB Feedback.','error');return;
   }
+  if(!HUBS.includes(hub)){
+    notify('osd-complaint-feedback','Select a valid hub.','error');return;
+  }
   busy=true;controls();notify('osd-complaint-feedback','Finding the next available complaint row…');
   try{
     const rows=await readComplaints();
     const row=nextComplaintRow(rows);
-    const values=[cid,merchant,category,sub,feedback,OWN];
+    const values=[cid,merchant,category,sub,feedback,hub];
     if(!confirm('Submit complaint for '+cid+' / '+merchant+'?\n'+category+' > '+sub+
-      '\nA new complaint will be added to Ops Issues C'+row+':H'+row+'.'))return;
+      '\nHub: '+hub+'\nA new complaint will be added to Ops Issues C'+row+':H'+row+'.'))return;
     const expected=(rows[row-1]||[]).slice(0,8).map(trim);
     const latest=((await getValues('Ops Issues','A'+row+':H'+row))[0]||[]).slice(0,8).map(trim);
     if(JSON.stringify(expected)!==JSON.stringify(latest))
@@ -637,7 +667,7 @@ async function submitComplaint(event){
     const missingAutomation=!trim(confirmed[0])||!trim(confirmed[1]);
     notify('osd-complaint-feedback','Saved to Ops Issues C'+row+':H'+row+'.'+
       (missingAutomation?' Warning: Issue ID / Raise Time is blank. Google Sheets API writes do not fire normal onEdit triggers; verify the Sheet automation.':''),'success');
-    $('osd-cid').value='';$('osd-feedback').value='';merchantEdited=false;lookupMerchant();
+    $('osd-cid').value='';$('osd-feedback').value='';$('osd-own-hub').value=OWN;merchantEdited=false;lookupMerchant();
   }catch(err){notify('osd-complaint-feedback',err.message,'error')}
   finally{busy=false;controls()}
 }

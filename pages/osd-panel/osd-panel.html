@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261203-shared-csv-1"></script>
+<script defer src="osd-panel.js?v=20261206-six-hub-osd-1"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -35,7 +35,7 @@
   <header class="page-head osd-head">
     <div><span class="osd-eyebrow">MOULVIBAZAR · OPERATIONS</span>
       <h1 class="page-title">OSD Issue & Complaint Panel</h1>
-      <p class="page-sub">Six hub issue monitor · Barlekha issue updates · New Ops complaints</p>
+      <p class="page-sub">Issue monitor and Ops complaints for all six hubs</p>
       <a class="osd-sheet-link" href="https://docs.google.com/spreadsheets/d/1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4/edit" target="_blank" rel="noopener noreferrer">Open source OSD Google Sheet ↗</a>
     </div>
     <div class="osd-head-actions">
@@ -61,7 +61,7 @@
   <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
     <div class="card osd-section">
       <div class="osd-section-head"><div><h2>Active Issues</h2>
-        <p>Barlekha can update Layer 1 Response (Q), Final Response (T), Ops Status (AA) and Validation (AB). Other five hubs are read-only.</p></div>
+        <p>Pick new issues for any of the six hubs. For the other five hubs, picking sets Layer 1 Response to Hub Informed and Ops Status to In progress. Barlekha also supports manual updates.</p></div>
         <span class="osd-count" id="osd-results-count">0 issues</span>
       </div>
       <div class="osd-filters">
@@ -110,8 +110,8 @@
           <label>Issue Category<select id="osd-category" required><option value="">Select Category</option></select></label>
           <label>Issue Sub Category<select id="osd-subcategory" required disabled><option value="">Select Sub Category</option></select></label>
           <label class="osd-wide">HUB Feedback / Complaint Details<textarea id="osd-feedback" rows="4" maxlength="5000" required placeholder="Write your complaint in Bangla, Banglish or English"></textarea></label>
-          <label class="osd-wide">Hub Name<input type="text" id="osd-own-hub" readonly value="Moulvibazar-Barlekha"></label>
-          <p class="osd-explanation osd-wide">Before saving, the panel checks the CID in Ops Issues. If a complaint already exists, it will not create a duplicate; incomplete entries can be completed after review. Sheet formulas, validations and other columns stay untouched.</p>
+          <label class="osd-wide">Hub Name<select id="osd-own-hub" required></select></label>
+          <p class="osd-explanation osd-wide">Each submission creates a new complaint row for the selected hub.</p>
           <button id="osd-submit-complaint" type="submit" class="btn btn-primary osd-wide" disabled>Submit Complaint to Sheet</button>
           <p id="osd-complaint-feedback" class="osd-wide osd-hint" role="status" aria-live="polite"></p>
           <a id="osd-saved-link" class="osd-wide osd-sheet-link" hidden target="_blank" rel="noopener noreferrer">Open saved complaint row ↗</a>
