@@ -202,6 +202,40 @@
     renderControls();
   }
 
+  function renderStatusTotals(id, statuses) {
+    const counts = new Map();
+    for (const status of statuses) counts.set(status, (counts.get(status) || 0) + 1);
+    for (const card of el(id).querySelectorAll('[data-status]')) {
+      const status = card.dataset.status;
+      card.querySelector('dd').textContent = String(counts.get(status) || 0);
+      counts.delete(status);
+    }
+    return counts;
+  }
+
+  function renderTodayOverview() {
+    const today = currentDay();
+    const column = sheet?.dates.get(today)?.column;
+    const active = sheet?.riders.filter(rider => rider.active) || [];
+    const overview = el('today-overview');
+    overview.hidden = !sheet;
+    if (!sheet) return;
+
+    const date = dateAt(today);
+    el('overview-date').dateTime = date.toISOString().slice(0, 10);
+    el('overview-date').textContent = dateFormat.format(date);
+    el('today-totals').hidden = column === undefined;
+    if (column === undefined) {
+      el('overview-summary').textContent = 'Today’s date is missing from the Assign Sheet.';
+      return;
+    }
+
+    const statuses = active.map(rider => clean(rider.row[column])).filter(Boolean);
+    const other = renderStatusTotals('today-totals', statuses);
+    const breakdown = [...other].map(([status, count]) => `${count} ${status}`);
+    el('overview-summary').textContent = [`${statuses.length} of ${active.length} active riders marked`, ...breakdown].join(' · ');
+  }
+
   function renderHistory() {
     const rider = sheet?.riders.find(person => person.id === el('rider').value);
     const history = el('history');
@@ -213,9 +247,7 @@
     const showingUpcoming = el('history-filter').value === 'upcoming';
     const visible = showingUpcoming ? upcoming : records;
     el('history-stats').hidden = !rider;
-    el('history-recorded').textContent = String(records.length);
-    el('history-present').textContent = String(records.filter(record => record.serial <= today && record.status === 'Present').length);
-    el('history-upcoming').textContent = String(upcoming.length);
+    renderStatusTotals('history-stats', records.filter(record => record.serial <= today).map(record => record.status));
     el('history-empty').hidden = visible.length > 0;
     el('history-empty').textContent = !sheet ? 'Connect the Assign Sheet to see saved attendance.'
       : showingUpcoming ? 'No advance attendance saved for this rider.' : 'No saved attendance for this rider.';
@@ -278,6 +310,7 @@
     for (const rider of sheet?.riders || []) riderSelect.add(new Option(`${rider.name} · ${rider.id}`, rider.id));
     if (!riderSelect.options.length) riderSelect.add(new Option('Select rider', ''));
     if (sheet?.riders.some(rider => rider.id === riderId)) riderSelect.value = riderId;
+    renderTodayOverview();
     renderRoster();
     renderHistory();
   }

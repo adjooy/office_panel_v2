@@ -86,10 +86,18 @@
 .attendance-save { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--attendance-border); }
 .attendance-save .btn { margin-left: auto; flex-shrink: 0; }
 
-.history-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
-.history-stats div { padding: 9px; border-radius: 10px; background: #eff7f5; }
-.history-stats dt { color: var(--attendance-muted); font-size: 12px; }
-.history-stats dd { margin: 4px 0 0; font-size: 21px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.attendance-overview { margin-top: 16px; }
+.attendance-overview .section-heading { margin-bottom: 12px; flex-wrap: wrap; }
+.attendance-overview time { color: var(--attendance-muted); font-size: 13px; white-space: nowrap; }
+.status-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+.attendance-overview .status-totals { margin: 0; }
+.status-totals div { padding: 9px; border-radius: 10px; background: #edf2f4; color: #415761; }
+.status-totals [data-status="Present"] { background: #e2f6ed; color: #16684a; }
+.status-totals [data-status="Absent"] { background: #fae8e8; color: #963839; }
+.status-totals [data-status="Off Day"] { background: #edf0ff; color: #424f9a; }
+.status-totals [data-status="Holiday"] { background: #fff2d8; color: #80551c; }
+.status-totals dt { font-size: 12px; font-weight: 650; }
+.status-totals dd { margin: 4px 0 0; font-size: 21px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .attendance-empty { padding: 12px; border-radius: 10px; background: #f6f9f9; color: var(--attendance-muted); font-size: 13px; }
 .history-timeline { max-height: 460px; overflow-y: auto; scrollbar-gutter: stable; }
 .history-month { margin: 13px 0 6px; color: var(--attendance-muted); font-size: 12px; font-weight: 700; }
@@ -107,4 +115,8 @@
 @media (max-width: 760px) {
   .attendance-workspace, .attendance-settings form { grid-template-columns: minmax(0, 1fr); }
   .attendance-settings form .btn { justify-self: start; }
+}
+
+@media (max-width: 396px) {
+  .status-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
