@@ -1307,17 +1307,12 @@ x('agentForm').addEventListener('submit',e=>{
 function generateAgentReportJpg(){
   const day=current();
   const entries=day.agent||[];
-  if(!entries.length&&!expenseEntries(day).length)return alert('No agent payments or cash expense records saved for this work date.');
+  if(!entries.length)return alert('No agent payments saved for this work date.');
   const cash=entries.filter(p=>p.method==='Cash');
   const online=entries.filter(p=>p.method!=='Cash');
   const sum=list=>list.reduce((n,p)=>n+p.amount,0);
   const paidToAgent=sum(entries);
   const panelCOD=transferStatus(day).base; // Total COD before rider-to-rider transfers
-  const riderPayments=day.riders.flatMap(r=>r.payments);
-  const cashCollected=riderPayments.filter(p=>p.method==='Cash').reduce((n,p)=>n+p.amount,0);
-  const onlineCollected=riderPayments.filter(p=>p.method!=='Cash').reduce((n,p)=>n+p.amount,0);
-  const expenseBalance=expenseAccounting(day,cashCollected,onlineCollected,panelCOD);
-  const expenseByType=key=>expenseEntries(day).filter(e=>e.type===key).reduce((n,e)=>n+e.amount,0);
   const settlementDifference=paidToAgent-panelCOD;
   const settlementStatus=settlementDifference>0?'AGENT OVERPAID':settlementDifference<0?'AGENT DUE':'SETTLED';
   const counted={};
@@ -1362,11 +1357,11 @@ function generateAgentReportJpg(){
   const pages=[];
   for(let i=0;i<reportRows.length;i+=MAX_TRANSACTIONS_PER_PAGE)
     pages.push(reportRows.slice(i,i+MAX_TRANSACTIONS_PER_PAGE));
-  if(!pages.length)pages.push([]);
   const firstPageRows=pages[0];
-  const firstPageStart=2235;
-  const firstPageHeight=Math.max(2360,firstPageStart+
-    firstPageRows.reduce((n,row)=>n+row.height,0)+125);
+  const firstPageTitle=1605;
+  const firstPageStart=firstPageTitle+83;
+  const firstPageHeight=firstPageStart+
+    firstPageRows.reduce((n,row)=>n+row.height,0)+125;
   const width=reportWidth,height=firstPageHeight;
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const g=canvas.getContext('2d');
@@ -1432,25 +1427,6 @@ function generateAgentReportJpg(){
   // Wrap long method lines on narrow report space.
   const segments=otherText.match(/.{1,74}(?:\s|$)|.{1,74}/g)||[otherText];
   segments.slice(0,3).forEach((part,i)=>label(part.trim(),104,1468+i*30,19,false,'#3c526f'));
-  // Expense ledger is supplemental: never silently lower the Agent-vs-Total-COD figure.
-  label('CASH EXPENSE & PERSONAL USE BREAKDOWN',85,1605,26,true);
-  rounded(85,1630,1030,360,13,'#f4f7fc');
-  for(const [i,entry] of [
-    ['Fuel (authorized)',expenseByType('fuel')],
-    ['Hub / Office (authorized)',expenseByType('office')],
-    ['Other authorized expense',expenseByType('other')],
-    ['Personal Use (still owed)',expenseByType('personal')],
-    ['Personal Cash Returned',expenseByType('repayment')]
-  ].entries()){
-    const pos=1683+i*58;
-    label(entry[0],113,pos,23,i===3,'#314564');
-    label(m(entry[1]),1084,pos,24,true,i===3?'#a22b39':'#28466f','right');
-  }
-  label('Cash remaining: '+m(expenseBalance.cashRemaining),104,2026,22,true,
-    expenseBalance.cashRemaining<0?'#ab293b':'#176846');
-  label('Personal outstanding: '+m(expenseBalance.outstanding),1084,2026,22,true,
-    expenseBalance.outstanding>0?'#ab293b':'#176846','right');
-  label('Authorized expense records require actual approval; personal use is never an expense.',104,2055,17,false,'#64748b');
   const drawTransactionTable=(ctx,rows,startIndex,titleY)=>{
     const print=(value,x,y,size=20,bold=false,color='#263654',align='left')=>{
       ctx.textAlign=align;ctx.textBaseline='alphabetic';
@@ -1462,9 +1438,8 @@ function generateAgentReportJpg(){
     };
     const lastIndex=startIndex+rows.length;
     print('AGENT PAYMENT TRANSACTIONS ('+entries.length+')',85,titleY,27,true);
-    print(rows.length?
-      'Entries '+(startIndex+1)+'–'+lastIndex+' of '+entries.length:
-      'No Agent payment transactions recorded',1113,titleY,17,false,'#64748b','right');
+    print('Entries '+(startIndex+1)+'–'+lastIndex+' of '+entries.length,
+      1113,titleY,17,false,'#64748b','right');
     fillRow(85,titleY+20,1030,52,9,'#e9f1fd');
     print('#',107,titleY+55,19,true,'#3f587e');
     print('Method',175,titleY+55,19,true,'#3f587e');
@@ -1484,7 +1459,7 @@ function generateAgentReportJpg(){
     }
     return rowY;
   };
-  drawTransactionTable(g,firstPageRows,0,2152);
+  drawTransactionTable(g,firstPageRows,0,firstPageTitle);
   const paintFooter=(ctx,canvasHeight,pageIndex)=>{
     const footerY=canvasHeight-99;
     ctx.strokeStyle='#d7e1ef';ctx.lineWidth=2;ctx.beginPath();
