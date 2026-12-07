@@ -87,7 +87,11 @@
 </section>
 <aside class="card cod-section cod-rider-sidebar" aria-label="Rider-wise Collection">
   <div class="cod-rider-overview-wrap">
-    <div class="cod-rider-overview-title"><div><h3>Rider-wise Collection</h3><p>Original COD from Hive entries, after-transfer collection, paid and due</p></div></div>
+    <div class="cod-rider-overview-title">
+      <div><h3>Rider-wise Collection</h3><p>Original COD from Hive entries, after-transfer collection, paid and due</p></div>
+      <button type="button" id="codCopyRiderImage" class="cod-action">Copy Image</button>
+    </div>
+    <p id="codCopyRiderImageStatus" class="cod-message" role="status" hidden></p>
     <div id="codRiderOverview" class="cod-rider-overview" aria-live="polite"></div>
   </div>
 </aside>
@@ -256,6 +260,111 @@
     amount.focus();
   });
   update();
+})();
+(() => {
+  const button = document.getElementById('codCopyRiderImage');
+  const status = document.getElementById('codCopyRiderImageStatus');
+  const overview = document.getElementById('codRiderOverview');
+  const sidebar = overview.closest('.cod-rider-sidebar');
+
+  function riderImage() {
+    const bounds = sidebar.getBoundingClientRect();
+    const canvas = document.createElement('canvas');
+    const height = overview.getBoundingClientRect().top - bounds.top + overview.scrollHeight +
+      parseFloat(getComputedStyle(sidebar).paddingBottom);
+    const scale = Math.min(2, 8192 / Math.max(bounds.width, height));
+    canvas.width = Math.ceil(bounds.width * scale);
+    canvas.height = Math.ceil(height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    function paintBox(element, fullHeight) {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const border = parseFloat(style.borderTopWidth) || 0;
+      const inset = border / 2;
+      ctx.beginPath();
+      ctx.roundRect(rect.left - bounds.left + inset, rect.top - bounds.top + inset,
+        rect.width - border, (fullHeight || rect.height) - border, parseFloat(style.borderTopLeftRadius) || 0);
+      ctx.fillStyle = style.backgroundColor;
+      ctx.fill();
+      if (border) {
+        ctx.lineWidth = border;
+        ctx.strokeStyle = style.borderTopColor;
+        ctx.stroke();
+      }
+    }
+
+    function paintText(element) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent.trim()) continue;
+        const style = getComputedStyle(node.parentElement);
+        ctx.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+        ctx.fillStyle = style.color;
+        ctx.textBaseline = 'middle';
+
+        // Keep the browser's line breaks, including wrapped names and amounts.
+        const lines = new Map();
+        let offset = 0;
+        for (const character of node.textContent) {
+          range.setStart(node, offset);
+          offset += character.length;
+          range.setEnd(node, offset);
+          const rect = range.getBoundingClientRect();
+          if (!rect.width) continue;
+          const line = lines.get(rect.top);
+          if (line) line.text += character;
+          else lines.set(rect.top, { rect, text: character });
+        }
+        for (const { rect, text } of lines.values()) {
+          ctx.fillText(text, rect.left - bounds.left, rect.top - bounds.top + rect.height / 2);
+        }
+      }
+    }
+
+    paintBox(sidebar, height);
+    paintText(sidebar.querySelector('.cod-rider-overview-title > div'));
+    for (const card of overview.querySelectorAll('.cod-rider-overview-card')) {
+      paintBox(card);
+      for (const badge of card.querySelectorAll('.cod-rider-overview-status, .cod-overview-original, .cod-rider-selected-label, .cod-rider-online-paid, .cod-transfer-effect')) {
+        paintBox(badge);
+      }
+      paintText(card);
+    }
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error('Image could not be created.'));
+      }, 'image/png');
+    });
+  }
+
+  button.addEventListener('click', async () => {
+    status.hidden = true;
+    if (!overview.querySelector('.cod-rider-overview-card')) {
+      status.textContent = 'No rider collection to copy.';
+      status.hidden = false;
+      return;
+    }
+    button.disabled = true;
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem !== 'function') {
+        throw new Error('Image clipboard unavailable.');
+      }
+      const image = riderImage();
+      image.catch(() => {});
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]);
+      status.textContent = 'Image copied.';
+    } catch {
+      status.textContent = 'Could not copy the image. Check browser clipboard access and try again.';
+    } finally {
+      status.hidden = false;
+      button.disabled = false;
+    }
+  });
 })();
 </script>
 </body></html>
