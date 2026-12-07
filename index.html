@@ -2708,6 +2708,9 @@ function initPanel() {
           const target = new URL(page, document.baseURI);
           // Versioned URL prevents older mobile browser caches from
           // serving the previous COD multi-card HTML/JS.
+          if (page === 'pages/attendance/attendance.html') {
+            target.searchParams.set('v', '20261207-attendance-advance-1');
+          }
           if (page === 'pages/cod-collection/cod-collection.html') {
             target.searchParams.set('v', '20261207-agent-jpg-handover-1');
           }

@@ -10,6 +10,7 @@
   const DAY_MS = 86400000;
   const SHEETS_EPOCH = Date.UTC(1899, 11, 30);
   const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const dhakaDate = new Intl.DateTimeFormat('en-CA', {
     year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Dhaka'
   });
@@ -58,14 +59,18 @@
     const ready = auth.valid() && Boolean(settings.sheetId);
     const serial = Number(el('date').value);
     const entries = el('entries');
-    const edits = [...choices.values()].some(change => change.status && change.status !== change.original);
+    const edits = pendingEdits().length;
+    const today = currentDay();
     el('connect').disabled = busy || auth.pending || !settings.sheetId;
     el('connect').textContent = auth.valid() ? 'Reconnect Google' : 'Connect Google Sheets';
     el('refresh').disabled = busy || !ready;
-    el('date').disabled = busy || !sheet;
+    el('date').disabled = busy || !sheet?.dates.size;
+    el('today').disabled = busy || serial === today || !sheet?.dates.has(today);
     el('rider').disabled = busy || !sheet?.riders.length;
-    el('save').disabled = busy || !ready || !edits || serial > currentDay();
-    el('save').textContent = serial && serial !== currentDay() ? 'Save Attendance' : 'Mark Today’s Attendance';
+    el('history-filter').disabled = busy || !sheet?.riders.length;
+    el('save').disabled = busy || !ready || !edits || !sheet?.dates.has(serial);
+    el('save').textContent = serial > today ? 'Save advance attendance' : 'Save attendance';
+    el('pending-count').textContent = edits ? `${edits} ${edits === 1 ? 'entry' : 'entries'} to save` : '';
     for (const input of entries.querySelectorAll('select')) input.disabled = busy || !ready;
     for (const input of el('settings-form').querySelectorAll('input,button')) input.disabled = busy;
   }
@@ -111,9 +116,8 @@
     }
 
     const dates = new Map();
-    const today = currentDay();
     header.forEach((value, column) => {
-      if (column < 13 || !Number.isInteger(value) || value < 40000 || value > today) return;
+      if (column < 13 || !Number.isInteger(value) || value < 40000) return;
       if (dates.has(value)) throw Error('There is more than one attendance column for the same date.');
       dates.set(value, { column, label: dateFormat.format(dateAt(value)) });
     });
@@ -129,42 +133,71 @@
     return { dates, riders };
   }
 
+  function pendingEdits() {
+    return [...choices.values()].filter(change => change.status && change.status !== change.original);
+  }
+
+  function statusTone(status) {
+    if (['Present', 'Off Day Duty', 'Holiday Duty'].includes(status)) return 'present';
+    if (['Off Day', 'Holiday'].includes(status)) return 'off';
+    if (status === 'Leave') return 'leave';
+    if (['Absent', 'Unpaid Days'].includes(status)) return 'absent';
+    return '';
+  }
+
   function renderRoster() {
     choices.clear();
     const serial = Number(el('date').value);
     const date = sheet?.dates.get(serial);
+    const future = serial > currentDay();
     const entries = el('entries');
-    entries.replaceChildren();
     const active = sheet?.riders.filter(rider => rider.active) || [];
-    el('roster').hidden = !date || !active.length;
-    if (!el('roster').hidden) {
-      const weekday = WEEKDAYS[dateAt(serial).getUTCDay()];
-      for (const rider of active) {
-        const original = clean(rider.row[date.column]);
-        const suggested = !WEEKDAYS.includes(rider.off) ? '' : rider.off === weekday ? 'Off Day' : 'Present';
-        const change = { id: rider.id, original, status: original || suggested };
-        choices.set(rider.id, change);
-        const tr = entries.insertRow();
-        const title = document.createElement('th');
-        title.scope = 'row';
-        title.textContent = rider.name;
-        const id = document.createElement('small');
-        id.textContent = rider.id;
-        title.append(id);
-        tr.append(title);
-        tr.insertCell().textContent = rider.off || '—';
-        const select = document.createElement('select');
-        select.setAttribute('aria-label', `${rider.name} attendance`);
-        select.add(new Option('Select status', ''));
-        for (const status of STATUS) select.add(new Option(status, status));
-        if (original && !STATUS.includes(original)) select.add(new Option(original, original));
-        select.value = change.status;
-        select.addEventListener('change', () => {
-          change.status = select.value;
-          renderControls();
-        });
-        tr.insertCell().append(select);
-      }
+    entries.replaceChildren();
+    entries.hidden = !date || !active.length;
+    el('roster-count').textContent = date && active.length
+      ? `${active.length} active ${active.length === 1 ? 'rider' : 'riders'}` : '';
+    if (!sheet || !date || !active.length) {
+      el('date-hint').textContent = !sheet ? 'Connect the Assign Sheet to load attendance dates.'
+        : !date ? 'Choose an attendance date from the Assign Sheet.' : 'No active riders on this sheet.';
+      renderControls();
+      return;
+    }
+
+    el('date-hint').textContent = future
+      ? 'Advance entry. Choose a status for each rider you want to mark.'
+      : 'Blank entries use each rider’s weekly off schedule. You can change a status before saving.';
+    const weekday = WEEKDAYS[dateAt(serial).getUTCDay()];
+    for (const rider of active) {
+      const original = clean(rider.row[date.column]);
+      const suggested = future || !WEEKDAYS.includes(rider.off) ? '' : rider.off === weekday ? 'Off Day' : 'Present';
+      const change = { id: rider.id, original, status: original || suggested };
+      choices.set(rider.id, change);
+
+      const item = document.createElement('li');
+      item.className = 'rider-row';
+      const info = document.createElement('div');
+      const name = document.createElement('span');
+      name.className = 'rider-name';
+      name.textContent = rider.name;
+      const meta = document.createElement('span');
+      meta.className = 'rider-meta';
+      meta.textContent = rider.off ? `${rider.id} · Off ${rider.off}` : rider.id;
+      info.append(name, meta);
+
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', `${rider.name} attendance`);
+      select.add(new Option('Select status', ''));
+      for (const status of STATUS) select.add(new Option(status, status));
+      if (original && !STATUS.includes(original)) select.add(new Option(original, original));
+      select.value = change.status;
+      select.dataset.tone = statusTone(change.status);
+      select.addEventListener('change', () => {
+        change.status = select.value;
+        select.dataset.tone = statusTone(change.status);
+        renderControls();
+      });
+      item.append(info, select);
+      entries.append(item);
     }
     renderControls();
   }
@@ -172,35 +205,79 @@
   function renderHistory() {
     const rider = sheet?.riders.find(person => person.id === el('rider').value);
     const history = el('history');
+    const today = currentDay();
+    const records = rider ? [...sheet.dates].map(([serial, date]) => ({
+      serial, status: clean(rider.row[date.column])
+    })).filter(record => record.status).sort((a, b) => b.serial - a.serial) : [];
+    const upcoming = records.filter(record => record.serial > today);
+    const showingUpcoming = el('history-filter').value === 'upcoming';
+    const visible = showingUpcoming ? upcoming : records;
+    el('history-stats').hidden = !rider;
+    el('history-recorded').textContent = String(records.length);
+    el('history-present').textContent = String(records.filter(record => record.serial <= today && record.status === 'Present').length);
+    el('history-upcoming').textContent = String(upcoming.length);
+    el('history-empty').hidden = visible.length > 0;
+    el('history-empty').textContent = !sheet ? 'Connect the Assign Sheet to see saved attendance.'
+      : showingUpcoming ? 'No advance attendance saved for this rider.' : 'No saved attendance for this rider.';
     history.replaceChildren();
-    if (rider) {
-      for (const [, date] of [...sheet.dates].sort(([a], [b]) => b - a)) {
-        const status = clean(rider.row[date.column]);
-        if (!status) continue;
-        const row = history.insertRow();
-        row.insertCell().textContent = date.label;
-        row.insertCell().textContent = status;
+    let month = '';
+    let list;
+    for (const { serial, status } of visible) {
+      const date = dateAt(serial);
+      const group = monthFormat.format(date);
+      if (month !== group) {
+        month = group;
+        const heading = document.createElement('h3');
+        heading.className = 'history-month';
+        heading.textContent = month;
+        list = document.createElement('ul');
+        list.className = 'history-list';
+        history.append(heading, list);
       }
+      const item = document.createElement('li');
+      item.className = 'history-entry';
+      const when = document.createElement('div');
+      const time = document.createElement('time');
+      time.dateTime = date.toISOString().slice(0, 10);
+      time.textContent = dateFormat.format(date);
+      const day = document.createElement('small');
+      const weekday = WEEKDAYS[date.getUTCDay()];
+      day.textContent = serial > today ? `${weekday} · Upcoming` : weekday;
+      when.append(time, day);
+      const badge = document.createElement('span');
+      badge.className = 'attendance-status';
+      badge.dataset.tone = statusTone(status);
+      badge.textContent = status;
+      item.append(when, badge);
+      list.append(item);
     }
-    el('history-table').hidden = !history.rows.length;
-    el('history-empty').hidden = Boolean(history.rows.length);
-    el('history-empty').textContent = sheet ? 'No saved attendance for this rider.' : 'Connect the Assign Sheet to see saved attendance.';
   }
 
   function showSheet(next) {
-    const selected = Number(el('date').value) || currentDay();
+    const today = currentDay();
+    const selected = Number(el('date').value) || today;
     const riderId = el('rider').value;
     sheet = next;
-    el('date').replaceChildren(new Option('Select date', ''));
-    for (const [serial, date] of [...(sheet?.dates || [])].sort(([a], [b]) => b - a)) {
-      el('date').add(new Option(date.label + (serial === currentDay() ? ' · Today' : ''), String(serial)));
+    const dateSelect = el('date');
+    dateSelect.replaceChildren(new Option('Select date', ''));
+    const dates = [...(sheet?.dates || [])].sort(([a], [b]) => a - b);
+    if (sheet?.dates.has(today)) dateSelect.add(new Option(`${sheet.dates.get(today).label} · Today`, String(today)));
+    for (const [label, options] of [
+      ['Upcoming dates', dates.filter(([serial]) => serial > today)],
+      ['Past dates', dates.filter(([serial]) => serial < today).reverse()]
+    ]) {
+      if (!options.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = label;
+      for (const [serial, date] of options) group.append(new Option(date.label, String(serial)));
+      dateSelect.add(group);
     }
-    el('date').value = sheet?.dates.has(selected) ? String(selected) : '';
-    el('rider').replaceChildren();
-    for (const rider of sheet?.riders || []) {
-      el('rider').add(new Option(`${rider.name} · ${rider.id}`, rider.id));
-    }
-    if (sheet?.riders.some(rider => rider.id === riderId)) el('rider').value = riderId;
+    dateSelect.value = sheet?.dates.has(selected) ? String(selected) : sheet?.dates.has(today) ? String(today) : '';
+    const riderSelect = el('rider');
+    riderSelect.replaceChildren();
+    for (const rider of sheet?.riders || []) riderSelect.add(new Option(`${rider.name} · ${rider.id}`, rider.id));
+    if (!riderSelect.options.length) riderSelect.add(new Option('Select rider', ''));
+    if (sheet?.riders.some(rider => rider.id === riderId)) riderSelect.value = riderId;
     renderRoster();
     renderHistory();
   }
@@ -218,13 +295,13 @@
     feedback('Loading attendance…');
     const next = await readAttendance();
     showSheet(next);
-    feedback(next.dates.has(currentDay()) ? '' : 'Today’s date is missing from this Attendance tab. Check the Assign Sheet link.');
+    feedback(next.dates.size ? '' : 'This Attendance tab has no date columns. Check the Assign Sheet link.');
   }
 
   async function saveAttendance() {
     const serial = Number(el('date').value);
-    const edits = [...choices.values()].filter(change => change.status && change.status !== change.original);
-    if (!sheet?.dates.has(serial) || serial > currentDay() || !edits.length) return;
+    const edits = pendingEdits();
+    if (!sheet?.dates.has(serial) || !edits.length) return;
     feedback('Saving attendance…');
     const fresh = await readAttendance();
     const date = fresh.dates.get(serial);
@@ -274,7 +351,12 @@
   el('refresh').addEventListener('click', () => void run(loadSheet));
   el('save').addEventListener('click', () => void run(saveAttendance));
   el('date').addEventListener('change', renderRoster);
+  el('today').addEventListener('click', () => {
+    el('date').value = String(currentDay());
+    renderRoster();
+  });
   el('rider').addEventListener('change', renderHistory);
+  el('history-filter').addEventListener('change', renderHistory);
 
   el('settings').open = !settings.sheetId || !settings.clientId;
   el('sheet-link').value = settings.link || '';
