@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DA Attendance · AD JOY PANEL</title>
+  <link rel="stylesheet" href="../../assets/css/base.css">
+  <link rel="stylesheet" href="../../assets/css/panel-theme.css">
+  <style>
+    .attendance-page { max-width: 980px; }
+    .attendance-page .card { padding: 18px; margin-bottom: 16px; }
+    .attendance-page h2 { margin: 0 0 14px; font-size: 18px; }
+    .attendance-page label { display: block; margin-bottom: 5px; font-weight: 600; }
+    .attendance-page input, .attendance-page select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; color: #17233c; background: #fff; font: inherit; }
+    .attendance-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+    .attendance-field { flex: 1 1 180px; }
+    .attendance-settings { max-width: 570px; }
+    .attendance-settings input { margin-bottom: 12px; }
+    .attendance-table { overflow-x: auto; margin-top: 12px; }
+    .attendance-page table { width: 100%; border-collapse: collapse; text-align: left; }
+    .attendance-page th, .attendance-page td { padding: 8px; border-bottom: 1px solid #e1e8f3; }
+    .attendance-page tbody th { font-weight: 500; }
+    .attendance-page small { display: block; color: #536580; }
+    .attendance-page button:disabled { opacity: .55; cursor: default; }
+    #feedback:empty { display: none; }
+    #feedback[data-error="true"] { color: #a72626; }
+  </style>
+  <script defer src="https://accounts.google.com/gsi/client"></script>
+  <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-shared-auth-1"></script>
+  <script defer src="attendance.js?v=1"></script>
+</head>
+<body>
+  <main class="page-content attendance-page">
+    <header class="page-head">
+      <div>
+        <h1 class="page-title">DA Attendance</h1>
+        <p class="page-sub">Moulvibazar-Barlekha · Assign Sheet</p>
+      </div>
+    </header>
+
+    <details id="settings" class="card attendance-settings">
+      <summary>Assign Sheet Settings</summary>
+      <form id="settings-form">
+        <p>Use the current Assign Sheet link. The panel reads its Attendance tab.</p>
+        <label for="sheet-link">Assign Sheet URL</label>
+        <input id="sheet-link" type="url" required placeholder="https://docs.google.com/spreadsheets/d/…">
+        <label for="client-id">Google OAuth Client ID</label>
+        <input id="client-id" type="text" required autocomplete="off" spellcheck="false">
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </form>
+    </details>
+
+    <section class="card" aria-labelledby="mark-heading">
+      <h2 id="mark-heading">Mark Attendance</h2>
+      <div class="attendance-actions">
+        <div class="attendance-field">
+          <label for="date">Attendance date</label>
+          <select id="date" disabled></select>
+        </div>
+        <button type="button" id="connect" class="btn">Connect Google Sheets</button>
+        <button type="button" id="refresh" class="btn" disabled>Refresh</button>
+        <button type="button" id="save" class="btn btn-primary" disabled>Mark Today’s Attendance</button>
+      </div>
+      <p id="feedback" role="status" aria-live="polite"></p>
+      <div class="attendance-table" id="roster" hidden>
+        <table aria-label="Attendance for the selected date">
+          <thead><tr><th scope="col">Rider</th><th scope="col">Weekly off</th><th scope="col">Attendance</th></tr></thead>
+          <tbody id="entries"></tbody>
+        </table>
+      </div>
+      <p class="hint">Empty entries default to Present or the rider’s weekly Off Day. You can change a status before saving.</p>
+    </section>
+
+    <section class="card" aria-labelledby="history-heading">
+      <h2 id="history-heading">Rider History</h2>
+      <label for="rider">Rider</label>
+      <select id="rider" disabled></select>
+      <p id="history-empty">Connect the Assign Sheet to see saved attendance.</p>
+      <div class="attendance-table" id="history-table" hidden>
+        <table aria-label="Saved attendance for the selected rider">
+          <thead><tr><th scope="col">Date</th><th scope="col">Attendance</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
