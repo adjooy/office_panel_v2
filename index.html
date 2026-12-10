@@ -4,926 +4,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Operations Panel</title>
+<title>AD Joy · Operations</title>
+<meta name="theme-color" content="#172a25">
 
 <link rel="stylesheet" href="assets/css/base.css">
-<link rel="stylesheet" href="assets/css/shell.css">
+<link rel="stylesheet" href="assets/css/shell.css?v=20261210">
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
 
-<style>
 
-/* =========================================================
-   GLOBAL LAYOUT
-========================================================= */
-
-:root {
-  --dash-bg: #f4f7fc;
-  --dash-ink: #15233d;
-  --dash-muted: #6d7b94;
-  --dash-accent: #4f67ed;
-}
-
-html, body {
-  margin: 0 !important;
-  padding: 0 !important;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-
-.sidebar {
-  display: none !important;
-}
-
-#appRoot.app {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100vh !important;
-  height: 100dvh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-}
-
-#appRoot.app:not(.hidden) {
-  display: block !important;
-}
-
-#appRoot.hidden {
-  display: none !important;
-}
-
-#authScreen,
-#bootLoading {
-  top: 0 !important;
-  height: 100dvh !important;
-}
-
-#appRoot .main {
-  position: relative;
-  display: flex !important;
-  flex-direction: column !important;
-  width: 100% !important;
-  max-width: none !important;
-  height: 100% !important;
-  min-width: 0;
-  min-height: 0;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  gap: 0 !important;
-  overflow: hidden;
-  background: var(--dash-bg) !important;
-}
-
-/* MOBILE BOTTOM SCREEN FIX */
-
-@media (max-width: 950px) {
-
-  #appRoot.app {
-    height: 100vh !important;
-    height: 100dvh !important;
-    box-sizing: border-box;
-  }
-
-  #appRoot .main {
-    min-height: 0 !important;
-    overflow: hidden !important;
-  }
-
-  .ops-dashboard {
-    flex: 1 1 0;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
-    box-sizing: border-box;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .viewer-frame {
-    flex: 1 1 0 !important;
-    min-height: 0 !important;
-    height: 0 !important;
-  }
-
-}
-
-
-/* =========================================================
-   DESKTOP NAVIGATION
-========================================================= */
-
-#appRoot .ops-topbar {
-  display: grid;
-  grid-template-columns:
-    minmax(max-content, 1fr)
-    minmax(0, max-content)
-    minmax(max-content, 1fr);
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  background: #fff;
-  border-bottom: 1px solid #e5eaf4;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 100;
-  min-width: 0;
-}
-
-.ops-topbar-brand {
-  font-size: 14px;
-  font-weight: 800;
-  color: #1b2b4c;
-  white-space: nowrap;
-}
-
-.ops-topbar button {
-  border: 1px solid #dce3f2;
-  border-radius: 8px;
-  background: #f5f7fd;
-  color: #2b3c65;
-  padding: 8px 10px;
-  font: 600 12px system-ui;
-  cursor: pointer;
-}
-
-.ops-topbar button:hover {
-  background: #e9edfc;
-}
-
-#appRoot .ops-topbar .ops-menu {
-  display: flex;
-  align-items: center;
-  justify-content: safe center;
-  justify-self: center;
-  gap: 5px;
-  min-width: 0;
-  width: 100%;
-  padding: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.ops-menu .dash-tool {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 5px;
-  min-height: 0;
-  padding: 7px 9px;
-  border-radius: 8px;
-  box-shadow: none;
-  white-space: nowrap;
-  background: #f5f7fd;
-}
-
-.ops-menu .tool-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--tint, #eef2ff);
-  color: var(--tone, #5266dd);
-  display: grid;
-  place-items: center;
-  font-size: 15px;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.ops-menu .dash-tool strong {
-  font-size: 12px;
-  font-weight: 650;
-  color: #2b3c65;
-}
-
-.ops-menu .dash-tool.active,
-.ops-topbar #topHomeBtn.active {
-  background: #4f67ed;
-  border-color: #4f67ed;
-  color: white;
-}
-
-.ops-menu .dash-tool.active strong {
-  color: white;
-}
-
-.ops-topbar .top-logout {
-  justify-self: end;
-  white-space: nowrap;
-  background: #fff4f4;
-  color: #a63345;
-}
-
-.ops-topbar .top-logout:hover {
-  background: #ffe5e5;
-}
-
-#appRoot .mobile-menu-toggle {
-  display: none;
-}
-
-.mobile-menu-overlay {
-  display: none;
-}
-
-
-/* =========================================================
-   DASHBOARD AND IFRAME
-========================================================= */
-
-.ops-dashboard {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: clamp(14px, 2vw, 28px);
-  box-sizing: border-box;
-  background: linear-gradient(135deg, #f5f8ff, #edf3fb);
-}
-
-.viewer-frame {
-  display: block;
-  flex: 1;
-  width: 100%;
-  height: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.viewer-frame[hidden],
-.ops-dashboard[hidden] {
-  display: none !important;
-}
-
-
-/* =========================================================
-   DESKTOP WORKSPACE
-========================================================= */
-
-.workspace {
-  max-width: 1500px;
-  width: 100%;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns:
-    minmax(0, 1fr)
-    minmax(360px, 460px);
-  gap: 20px;
-  align-items: start;
-  box-sizing: border-box;
-  color: #172442;
-}
-
-.workspace-left,
-.workspace-right {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.workspace-card {
-  background: #fff;
-  border: 1px solid #e3e9f4;
-  border-radius: 16px;
-  padding: 20px;
-  min-width: 0;
-  box-sizing: border-box;
-  box-shadow: 0 4px 15px #17244206;
-}
-
-.workspace-welcome {
-  background: linear-gradient(115deg, #1e3264, #4f67ed);
-  color: white;
-  padding: 28px;
-}
-
-.workspace-welcome h1 {
-  margin: 8px 0;
-  font-size: clamp(24px, 3vw, 36px);
-}
-
-.workspace-welcome p {
-  margin: 0;
-  color: #e1e8ff;
-  line-height: 1.6;
-}
-
-.workspace-clock {
-  font-size: clamp(32px, 5vw, 54px);
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  margin-top: 22px;
-}
-
-#dashDate {
-  margin-top: 5px;
-  color: #e1e8ff;
-  font-size: 14px;
-}
-
-.workspace-label {
-  font-size: 12px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  opacity: .8;
-}
-
-.workspace-account {
-  font-size: 12px;
-  color: #64748b;
-  overflow-wrap: anywhere;
-  line-height: 1.6;
-}
-
-
-/* =========================================================
-   QUICK NOTES
-========================================================= */
-
-.workspace textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 150px;
-  resize: vertical;
-  padding: 12px;
-  border: 1px solid #dce3f2;
-  border-radius: 10px;
-  font: inherit;
-  margin: 12px 0 6px;
-  background: #f8faff;
-  color: #172442;
-}
-
-.workspace textarea:focus {
-  outline: none;
-  border-color: #93b4f8;
-  box-shadow: 0 0 0 3px #eff6ff;
-}
-
-/* LAST IMPORTED CSV SNAPSHOT */
-.workspace-snapshot { display:flex; flex-direction:column; gap:10px; }
-.workspace-snapshot #snapshotTitle { overflow-wrap:anywhere; font-size:14px; }
-.snapshot-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-.snapshot-metrics[hidden], .snapshot-clear[hidden] { display:none !important; }
-.snapshot-metrics > div { background:#f4f7fc; border-radius:10px; padding:11px; font-size:12px; color:#6d7b94; }
-.snapshot-metrics strong { display:block; margin-top:5px; color:#172442; font-size:23px; }
-.snapshot-clear { align-self:flex-start; border:1px solid #dce3f2; padding:8px 11px; border-radius:8px; color:#5262a3; background:#f5f7fd; cursor:pointer; }
-.snapshot-clear:hover { background:#e8edfc; }
-
-.workspace-quote {
-  text-align: center;
-  background: #e8edfc;
-  color: #35477d;
-  padding: 18px;
-  border-radius: 14px;
-  font-style: italic;
-  font-size: 13px;
-}
-
-.workspace footer {
-  text-align: center;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1.7;
-  padding: 8px;
-}
-
-
-/* =========================================================
-   DAILY TO-DO LIST
-========================================================= */
-
-.todo-card {
-  width: 100%;
-}
-
-.todo-head,
-.todo-add,
-.todo-row,
-.todo-progress-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.todo-head {
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
-.todo-head h2 {
-  margin: 0 0 4px;
-  font-size: 20px;
-}
-
-.todo-head input,
-.todo-add input {
-  border: 1px solid #dce3f2;
-  border-radius: 9px;
-  padding: 10px;
-  font: inherit;
-  font-size: 13px;
-  color: #172442;
-  background: #fff;
-  box-sizing: border-box;
-  min-width: 0;
-}
-
-.todo-head input {
-  max-width: 100%;
-}
-
-.todo-add {
-  margin: 14px 0;
-}
-
-.todo-add input {
-  flex: 1;
-  width: 0;
-}
-
-.todo-card button {
-  border: 0;
-  border-radius: 8px;
-  padding: 9px 12px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  background: #4f67ed;
-  color: white;
-}
-
-.todo-add button {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.todo-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 14px 0;
-}
-
-.todo-stats div {
-  background: #f4f7fc;
-  padding: 12px;
-  border-radius: 10px;
-  font-size: 12px;
-}
-
-.todo-stats b {
-  display: block;
-  font-size: 23px;
-  margin-top: 5px;
-}
-
-.todo-progress {
-  height: 8px;
-  background: #e8edf5;
-  border-radius: 10px;
-  overflow: hidden;
-  margin: 8px 0;
-}
-
-.todo-progress div {
-  height: 100%;
-  background: #15965e;
-  transition: width .2s;
-}
-
-.todo-progress-label {
-  justify-content: space-between;
-  font-size: 13px;
-}
-
-.todo-row {
-  padding: 10px 0;
-  border-bottom: 1px solid #edf0f5;
-  min-height: 26px;
-  font-size: 13px;
-}
-
-.todo-row label {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  overflow-wrap: anywhere;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.todo-row input {
-  accent-color: #15965e;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.todo-row.done span {
-  text-decoration: line-through;
-  color: #8491a5;
-}
-
-.todo-row button {
-  background: #fff0f0;
-  color: #b42335;
-  font-size: 12px;
-}
-
-.todo-row .daily-tag {
-  font-size: 10px;
-  color: #64748b;
-  flex-shrink: 0;
-}
-
-.todo-card .workspace-account {
-  margin-top: 10px;
-}
-
-
-/* =========================================================
-   PRIORITY SORTING
-========================================================= */
-
-.todo-sort-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 8px 0;
-}
-
-.todo-sort-actions [hidden] {
-  display: none !important;
-}
-
-.todo-sort-actions small {
-  color: #64748b;
-  font-size: 11px;
-}
-
-.todo-sort-actions #todoSortSave {
-  background: #15803d;
-}
-
-.todo-sort-actions #todoSortCancel,
-.todo-row .sort-arrow {
-  background: #eef2ff;
-  color: #3346a0;
-}
-
-.todo-row .sort-arrow {
-  padding: 7px 10px;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.todo-card button:disabled {
-  opacity: .35;
-  cursor: default;
-}
-
-.todo-row .sort-rank {
-  font-size: 12px;
-  color: #64748b;
-  min-width: 16px;
-}
-
-
-/* =========================================================
-   MOBILE AND TABLET NAVIGATION
-========================================================= */
-
-@media (max-width: 1200px) {
-
-  #appRoot .ops-topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 10px;
-    padding: 10px 14px;
-    z-index: 200;
-  }
-
-  #appRoot .mobile-menu-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    background: #4f67ed;
-    color: white;
-    border: 0;
-    border-radius: 9px;
-    min-height: 42px;
-    padding: 10px 16px;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  #appRoot .mobile-menu-toggle:hover {
-    background: #4056d3;
-  }
-
-  #appRoot .ops-topbar .ops-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    width: 100%;
-    padding: 16px;
-    box-sizing: border-box;
-    background: #fff;
-    border-bottom: 1px solid #e5eaf4;
-    box-shadow: 0 12px 30px #17244225;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    max-height: 75vh;
-    max-height: 75dvh;
-    overflow-y: auto;
-    overflow-x: hidden;
-    z-index: 300;
-  }
-
-  #appRoot .ops-topbar .ops-menu.mobile-open {
-    display: grid;
-  }
-
-  #appRoot .ops-menu button {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    width: 100%;
-    min-height: 58px;
-    padding: 12px;
-    gap: 9px;
-    white-space: normal;
-    text-align: left;
-    border-radius: 11px;
-    font-size: 13px;
-    box-sizing: border-box;
-  }
-
-  #appRoot .ops-menu .tool-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 19px;
-    border-radius: 8px;
-  }
-
-  #appRoot .ops-menu .dash-tool strong {
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-
-  #appRoot .ops-topbar .top-logout {
-    min-height: 42px;
-    padding: 9px 12px;
-  }
-
-  .mobile-menu-overlay.active {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: #17244255;
-    z-index: 150;
-  }
-
-}
-
-
-/* =========================================================
-   MOBILE DASHBOARD CONTENT ORDER
-
-   1. Welcome
-   2. Daily To-Do
-   3. Quick Notes
-   4. Daily Quote
-   5. Footer
-========================================================= */
-
-@media (max-width: 950px) {
-
-  .workspace {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    max-width: 750px;
-  }
-
-  .workspace-left,
-  .workspace-right {
-    display: contents;
-  }
-
-  .workspace-welcome {
-    order: 1;
-  }
-
-  .todo-card {
-    order: 2;
-  }
-
-  .workspace-notes-card {
-    order: 3;
-  }
-
-  .workspace-snapshot {
-    order: 4;
-  }
-
-  .workspace-quote {
-    order: 5;
-  }
-
-  .workspace footer {
-    order: 6;
-  }
-
-  .workspace-left > *,
-  .workspace-right > * {
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-}
-
-
-/* =========================================================
-   SMALL MOBILE SCREENS
-========================================================= */
-
-@media (max-width: 600px) {
-
-  #appRoot .ops-topbar {
-    padding: 8px 10px;
-    gap: 7px;
-  }
-
-  .ops-topbar-brand {
-    font-size: 13px;
-  }
-
-  #appRoot .mobile-menu-toggle {
-    padding: 10px 13px;
-    font-size: 12px;
-  }
-
-  #appRoot .ops-topbar .top-logout {
-    font-size: 11px;
-    padding: 9px;
-  }
-
-  #appRoot .ops-topbar .ops-menu {
-    padding: 12px;
-    gap: 8px;
-  }
-
-  #appRoot .ops-menu button {
-    min-height: 60px;
-    padding: 9px;
-    gap: 7px;
-  }
-
-  #appRoot .ops-menu .dash-tool strong {
-    font-size: 12px;
-  }
-
-  #appRoot .ops-menu .tool-icon {
-    width: 29px;
-    height: 29px;
-    font-size: 17px;
-  }
-
-  .ops-dashboard {
-    padding: 12px;
-  }
-
-  .workspace {
-    gap: 12px;
-  }
-
-  .workspace-card {
-    padding: 16px;
-    border-radius: 13px;
-  }
-
-  .workspace-welcome {
-    padding: 22px;
-  }
-
-  .workspace-welcome h1 {
-    font-size: 26px;
-  }
-
-  .workspace-welcome p {
-    font-size: 13px;
-  }
-
-  .workspace-clock {
-    font-size: 38px;
-    margin-top: 16px;
-  }
-
-  .workspace textarea {
-    min-height: 110px;
-    font-size: 16px;
-  }
-
-  .todo-head h2 {
-    font-size: 18px;
-  }
-
-  .todo-stats {
-    gap: 6px;
-  }
-
-  .todo-stats div {
-    padding: 10px;
-    font-size: 11px;
-  }
-
-  .todo-stats b {
-    font-size: 22px;
-  }
-
-  .todo-row {
-    min-height: 36px;
-    font-size: 13px;
-  }
-
-  .todo-row input {
-    width: 21px;
-    height: 21px;
-  }
-
-  .todo-row .sort-arrow {
-    min-height: 36px;
-    padding: 7px 10px;
-  }
-
-  .todo-add input,
-  .todo-head input {
-    font-size: 16px;
-  }
-
-}
-
-@media (max-width: 360px) {
-
-  .ops-topbar-brand {
-    font-size: 11px;
-  }
-
-  #appRoot .mobile-menu-toggle {
-    padding: 9px;
-  }
-
-  #appRoot .ops-topbar {
-    gap: 5px;
-    padding: 7px;
-  }
-
-}
-
-
-/* Mail Tools is one top-level button; existing child routes stay intact. */
-#appRoot .ops-menu .mail-tools-menu{position:relative;flex:0 0 auto;min-width:0;z-index:1}
-#appRoot .ops-menu .mail-tools-menu[open]{z-index:60}
-#appRoot .ops-menu .mail-tools-menu>summary{list-style:none;display:flex;align-items:center;gap:6px;padding:8px 10px;cursor:pointer;white-space:nowrap;border:1px solid #dce3f2;border-radius:8px;background:#f5f7fd;color:#2b3c65;font:650 12px system-ui;user-select:none}
-#appRoot .ops-menu .mail-tools-menu>summary::-webkit-details-marker{display:none}
-#appRoot .ops-menu .mail-tools-menu>summary:hover{background:#e9edfc}
-#appRoot .ops-menu .mail-tools-menu>summary:focus-visible{outline:3px solid #809cff;outline-offset:2px}
-#appRoot .ops-menu .mail-tools-menu .mail-tools-options{position:absolute;top:calc(100% + 9px);left:0;z-index:400;display:grid;grid-template-columns:1fr;gap:6px;min-width:210px;padding:9px;background:#fff;border:1px solid #e0e7f4;border-radius:12px;box-shadow:0 13px 28px #17244229}
-#appRoot .ops-menu .mail-tools-menu .mail-tools-options .dash-tool{display:flex;width:100%;justify-content:flex-start;text-align:left;box-sizing:border-box;min-height:40px}
-.shared-csv-upload{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;background:#435ee2;color:white;border-radius:9px;padding:10px 13px;cursor:pointer;font:700 12px system-ui;min-height:39px;box-sizing:border-box}
-.shared-csv-upload:hover{background:#324dcc}
-#sharedCsvUpload{display:block;max-width:100%;font-size:12px;color:#4e5f7e}
-#sharedCsvTitle{overflow-wrap:anywhere;color:#20365b}
-#sharedCsvStatus{min-height:16px}
-.shared-csv-divider{width:100%;margin:4px 0;border:0;border-top:1px solid #e5eaf4}
-@media(min-width:1201px){#appRoot .ops-topbar .ops-menu{overflow:visible}}
-@media(max-width:1200px){
- #appRoot .ops-menu .mail-tools-menu{grid-column:1/-1;width:100%}
- #appRoot .ops-menu .mail-tools-menu>summary{min-height:54px;box-sizing:border-box;padding:12px;border-radius:11px;font-size:13px}
- #appRoot .ops-menu .mail-tools-menu .mail-tools-options{position:static;min-width:0;margin-top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none;gap:8px;width:100%;box-sizing:border-box}
- #appRoot .ops-menu .mail-tools-menu .mail-tools-options .dash-tool{min-height:50px}
-}
-@media(max-width:460px){#appRoot .ops-menu .mail-tools-menu .mail-tools-options{grid-template-columns:1fr}}
-
-</style>
 </head>
 
 <body>
@@ -941,7 +32,8 @@ html, body {
 
   <div class="auth-card">
 
-    <div class="auth-badge">O</div>
+    <div class="brand-mark auth-badge" aria-hidden="true"></div>
+    <p class="auth-brand">AD Joy Operations</p>
 
     <h2 id="authTitle">Welcome back</h2>
 
@@ -977,7 +69,7 @@ html, body {
         <input
           id="authPassword"
           type="password"
-          placeholder="At least 6 characters"
+          placeholder="Enter your password"
           autocomplete="current-password"
           onkeydown="if(event.key==='Enter')Auth.submit()"
         >
@@ -994,11 +86,6 @@ html, body {
       Sign In
     </button>
 
-    <div class="auth-lock-note">
-      🔒 Authorized users only.
-      Sign in to access the panel.
-    </div>
-
   </div>
 
 </div>
@@ -1009,439 +96,184 @@ html, body {
 ====================================================== -->
 
 <div class="app hidden" id="appRoot">
+  <aside class="ops-sidebar" id="operationsSidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div><strong>AD Joy</strong><small>Operations panel</small></div>
+    </div>
 
-<main class="main">
-
-
-  <!-- TOP NAVIGATION -->
-
-  <header class="ops-topbar">
-
-    <span class="ops-topbar-brand">
-      ◈ AD JOY PANEL
-    </span>
-
-    <button
-      type="button"
-      id="mobileMenuToggle"
-      class="mobile-menu-toggle"
-      aria-expanded="false"
-      aria-controls="operationalMenu"
-    >
-      ☰ Menu
-    </button>
-
-
-    <!-- OPERATIONAL MENU -->
-
-    <nav
-      class="ops-menu"
-      id="operationalMenu"
-      aria-label="Operational tools"
-    >
-
+    <nav class="ops-menu" id="operationalMenu" aria-label="Operational tools">
       <button type="button" id="topHomeBtn">
-        ⌂ Dashboard
+        <span class="tool-icon" aria-hidden="true">⌂</span>
+        <span class="tool-label">Dashboard</span>
       </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/parcel-panel/parcel-panel.html"
-        style="--tint:#eaf0ff;--tone:#4e65e4"
-      >
-        <span class="tool-icon">▦</span>
-        <strong>Parcel Panel</strong>
-      </button>
-
+      <div class="nav-group">
+        <p>Parcel operations</p>
+        <button type="button" class="dash-tool" data-open="pages/parcel-panel/parcel-panel.html">
+          <span class="tool-icon" aria-hidden="true">▦</span>
+          <span class="tool-label">Parcel Panel</span>
+        </button>
+        <button type="button" class="dash-tool" data-open="pages/cid-extractor/cid-extractor.html">
+          <span class="tool-icon" aria-hidden="true">⌕</span>
+          <span class="tool-label">CID Extractor</span>
+        </button>
+        <button type="button" class="dash-tool" data-open="pages/osd-panel/osd-panel.html">
+          <span class="tool-icon" aria-hidden="true">◇</span>
+          <span class="tool-label">OSD Issue Panel</span>
+        </button>
+        <button type="button" class="dash-tool" data-open="pages/return-hold-verification/return-hold-verification.html">
+          <span class="tool-icon" aria-hidden="true">≡</span>
+          <span class="tool-label">Backlogs Analysis</span>
+        </button>
+      </div>
+      <div class="nav-group">
+        <p>Riders and cash</p>
+        <button type="button" class="dash-tool" data-open="pages/attendance/attendance.html">
+          <span class="tool-icon" aria-hidden="true">✓</span>
+          <span class="tool-label">DA Attendance</span>
+        </button>
+        <button type="button" class="dash-tool" data-open="pages/rider-km-tracker/rider-km-tracker.html">
+          <span class="tool-icon" aria-hidden="true">↝</span>
+          <span class="tool-label">Rider KM Tracker</span>
+        </button>
+        <button type="button" class="dash-tool" data-open="pages/cod-collection/cod-collection.html">
+          <span class="tool-icon" aria-hidden="true">৳</span>
+          <span class="tool-label">COD Collection</span>
+        </button>
+      </div>
       <details id="mailToolsMenu" class="mail-tools-menu">
-        <summary aria-label="Mail Tools: Payment, Pickup and Return">✉ <strong>Mail Tools</strong> <span aria-hidden="true">▾</span></summary>
+        <summary><span class="tool-icon" aria-hidden="true">✉</span> Mail Tools <span class="mail-chevron" aria-hidden="true">⌄</span></summary>
         <div class="mail-tools-options">
-        <button
-          type="button"
-          class="dash-tool"
-          data-open="pages/payment-mail/payment-mail.html"
-          style="--tint:#e7f8ee;--tone:#189b66"
-        >
-          <span class="tool-icon">৳</span>
-          <strong>Payment Mail</strong>
+          <button type="button" class="dash-tool" data-open="pages/payment-mail/payment-mail.html">
+          <span class="tool-icon" aria-hidden="true">৳</span>
+          <span class="tool-label">Payment Mail</span>
         </button>
-  
-        <button
-          type="button"
-          class="dash-tool"
-          data-open="pages/Pickup-Mail/index.html"
-          style="--tint:#fff1e4;--tone:#df8738"
-        >
-          <span class="tool-icon">P</span>
-          <strong>Pickup Mail</strong>
+          <button type="button" class="dash-tool" data-open="pages/Pickup-Mail/index.html">
+          <span class="tool-icon" aria-hidden="true">↗</span>
+          <span class="tool-label">Pickup Mail</span>
         </button>
-  
-        <button
-          type="button"
-          class="dash-tool"
-          data-open="pages/return-mail/return-mail.html"
-          style="--tint:#ffe9ee;--tone:#d85876"
-        >
-          <span class="tool-icon">↩</span>
-          <strong>Return Mail</strong>
+          <button type="button" class="dash-tool" data-open="pages/return-mail/return-mail.html">
+          <span class="tool-icon" aria-hidden="true">↩</span>
+          <span class="tool-label">Return Mail</span>
         </button>
         </div>
       </details>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/cid-extractor/cid-extractor.html"
-        style="--tint:#e8f8fc;--tone:#168da6"
-      >
-        <span class="tool-icon">⌕</span>
-        <strong>CID Extractor</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/attendance/attendance.html"
-        style="--tint:#e7f8f1;--tone:#187859"
-      >
-        <span class="tool-icon" aria-hidden="true">✓</span>
-        <strong>DA Attendance</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/rider-km-tracker/rider-km-tracker.html"
-        style="--tint:#f2edff;--tone:#8557c9"
-      >
-        <span class="tool-icon">🏍</span>
-        <strong>Rider KM Tracker</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/cod-collection/cod-collection.html"
-        style="--tint:#e8f8ee;--tone:#15803d"
-      >
-        <span class="tool-icon">৳</span>
-        <strong>COD Collection</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/ip-call-verification/ip-call-verification.html"
-        style="--tint:#e8f3ff;--tone:#2863a4"
-      >
-        <span class="tool-icon" aria-hidden="true">☎</span>
-        <strong>IP Call Verification</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/osd-panel/osd-panel.html"
-        style="--tint:#eaf2ff;--tone:#345db7"
-      >
-        <span class="tool-icon" aria-hidden="true">◈</span>
-        <strong>OSD Issue Panel</strong>
-      </button>
-
-      <button
-        type="button"
-        class="dash-tool"
-        data-open="pages/return-hold-verification/return-hold-verification.html"
-        style="--tint:#fff5dd;--tone:#bc8a1e"
-      >
-        <span class="tool-icon">☑</span>
-        <strong>Backlogs Analysis</strong>
-      </button>
-
     </nav>
+    <div class="sidebar-hub"><span aria-hidden="true"></span>Moulvibazar-Barlekha</div>
+  </aside>
 
-    <button
-      type="button"
-      class="top-logout"
-      onclick="Auth.logout()"
-    >
-      Log Out
-    </button>
+  <div class="mobile-menu-overlay" id="mobileMenuOverlay" aria-hidden="true"></div>
 
-  </header>
+  <main class="main">
+    <header class="ops-topbar">
+      <button type="button" id="mobileMenuToggle" class="mobile-menu-toggle"
+        aria-expanded="false" aria-controls="operationsSidebar" aria-label="Open tools menu">☰</button>
+      <div class="topbar-location">
+        <span>Workspace</span>
+        <strong id="activePanelTitle" tabindex="-1">Dashboard</strong>
+      </div>
+      <button type="button" class="top-logout" onclick="Auth.logout()">Log out</button>
+    </header>
 
-
-  <!-- MOBILE MENU BACKDROP -->
-
-  <div
-    class="mobile-menu-overlay"
-    id="mobileMenuOverlay"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- ====================================================
-       DASHBOARD HOME
-  ==================================================== -->
-
-  <section
-    id="dashHome"
-    class="ops-dashboard"
-    aria-label="Dashboard home"
-  >
-
-    <div class="workspace">
-
-
-      <!-- LEFT SIDE -->
-
-      <div class="workspace-left">
-
-
-        <!-- WELCOME CARD -->
-
-        <header class="workspace-card workspace-welcome">
-
-          <div class="workspace-label">
-            Your personal workspace
+    <section id="dashHome" class="ops-dashboard" aria-label="Dashboard home">
+      <div class="workspace">
+        <header class="workspace-welcome">
+          <div>
+            <p class="workspace-label">Moulvibazar-Barlekha Hub</p>
+            <h1 id="workspaceGreeting">Welcome back!</h1>
           </div>
-
-          <h1 id="workspaceGreeting">
-            Welcome back!
-          </h1>
-
-          <p>
-            Welcome to your Operations Management Panel.
-          </p>
-
-          <div
-            class="workspace-clock"
-            id="workspaceClock"
-          ></div>
-
-          <div id="dashDate"></div>
-
+          <div class="workspace-time">
+            <div class="workspace-clock" id="workspaceClock"></div>
+            <div id="dashDate"></div>
+          </div>
         </header>
 
-
-        <!-- PERSONAL QUICK NOTES -->
-
-        <div class="workspace-card workspace-notes-card">
-
-          <strong>Personal Quick Notes</strong>
-
-          <textarea
-            id="workspaceNotes"
-            placeholder="Write your important notes here..."
-            aria-label="Personal quick notes"
-          ></textarea>
-
-          <div
-            class="workspace-account"
-            id="workspaceNoteStatus"
-          >
-            Saved locally in this browser.
-          </div>
-
-        </div>
-
-
-        <!-- SHARED PARCEL CSV + LOCAL SNAPSHOT -->
-        <section class="workspace-card workspace-snapshot" aria-label="Browser-local shared CSV upload">
-          <div class="workspace-label">Shared Parcel CSV · All Panels</div>
-          <strong id="sharedCsvTitle">No shared CSV uploaded</strong>
-          <div class="workspace-account" id="sharedCsvInfo">Upload once here. Parcel, IP Call, OSD and Backlogs will load this file automatically.</div>
-          <label class="shared-csv-upload" for="sharedCsvUpload">⇪ Upload / Replace CSV</label>
-          <input id="sharedCsvUpload" type="file" accept=".csv,text/csv" aria-label="Upload shared parcel CSV">
-          <div class="workspace-account" id="sharedCsvStatus" role="status" aria-live="polite">Stored only in this browser until replaced.</div>
-          <hr class="shared-csv-divider">
-          <div class="workspace-label">Last Parcel Summary (Not Live)</div>
-          <strong id="snapshotTitle">No CSV imported yet</strong>
-          <div class="workspace-account" id="snapshotTime">
-            Import a CSV in Parcel Panel to see a summary here.
-          </div>
-          <div class="snapshot-metrics" id="snapshotMetrics" hidden>
-            <div>Total <strong id="snapshotTotal">0</strong></div>
-            <div>Delivered <strong id="snapshotDelivered">0</strong></div>
-            <div>Hold <strong id="snapshotHold">0</strong></div>
-            <div>Return / Exchange <strong id="snapshotReturn">0</strong></div>
-          </div>
-          <div class="workspace-account" id="snapshotOther"></div>
-          <button type="button" id="snapshotClear" class="snapshot-clear" hidden>
-            Clear saved summary
+        <section class="workspace-shortcuts" aria-label="Quick access">
+          <button type="button" class="shortcut shortcut--green" data-open="pages/attendance/attendance.html">
+            <span class="shortcut-icon" aria-hidden="true">✓</span>
+            <span><strong>DA Attendance</strong><small>Update attendance and view rider history</small></span>
+            <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" class="shortcut shortcut--gold" data-open="pages/cod-collection/cod-collection.html">
+            <span class="shortcut-icon" aria-hidden="true">৳</span>
+            <span><strong>COD Collection</strong><small>Record collections and cash handover</small></span>
+            <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" class="shortcut shortcut--blue" data-open="pages/osd-panel/osd-panel.html">
+            <span class="shortcut-icon" aria-hidden="true">◇</span>
+            <span><strong>OSD Issue Panel</strong><small>Review and update hub issues</small></span>
+            <span class="shortcut-arrow" aria-hidden="true">↗</span>
           </button>
         </section>
 
-        <!-- DAILY QUOTE -->
-
-        <div
-          class="workspace-quote"
-          id="workspaceQuote"
-        ></div>
-
-
-        <!-- FOOTER -->
-
-        <footer>
-
-          <strong>AD JOY PANEL</strong>
-
-          <br>
-
-          Operations Management System
-
-          <br>
-
-          Designed &amp; Developed by AD Joy | @adjoy.me
-
-        </footer>
-
-      </div>
-
-
-      <!-- RIGHT SIDE -->
-
-      <div class="workspace-right">
-
-        <section
-          class="workspace-card todo-card"
-          aria-label="Daily to-do list"
-        >
-
-          <div class="todo-head">
-
-            <div>
-
-              <h2>Daily To-Do List</h2>
-
-              <div class="workspace-account">
-                Daily reset at 6:00 AM · Bangladesh time
+        <div class="workspace-content">
+          <section class="workspace-card todo-card" aria-labelledby="todoHeading">
+            <div class="todo-head">
+              <div>
+                <h2 id="todoHeading">Daily tasks</h2>
+                <p class="workspace-account">Resets at 6:00 AM Bangladesh time</p>
               </div>
-
+              <input type="date" id="todoDate" aria-label="Task date">
             </div>
-
-            <input
-              type="date"
-              id="todoDate"
-              aria-label="Task date"
-            >
-
-          </div>
-
-
-          <!-- TASK STATISTICS -->
-
-          <div class="todo-stats">
-
-            <div>
-              Total Tasks
-              <b id="todoTotal">0</b>
+            <div class="todo-stats">
+              <div>Total <b id="todoTotal">0</b></div>
+              <div>Completed <b id="todoDone">0</b></div>
+              <div>Pending <b id="todoPending">0</b></div>
             </div>
-
-            <div>
-              Completed
-              <b id="todoDone" style="color:#15803d">0</b>
+            <div class="todo-progress-label">
+              <span>Daily progress</span>
+              <strong id="todoPercent">0%</strong>
             </div>
-
-            <div>
-              Pending
-              <b id="todoPending" style="color:#b45309">0</b>
+            <div class="todo-progress" aria-hidden="true"><div id="todoBar" style="width:0%"></div></div>
+            <form id="todoForm" class="todo-add">
+              <input id="todoInput" placeholder="Enter a new task…" maxlength="500" required aria-label="New task">
+              <button type="submit">Add task</button>
+            </form>
+            <div class="todo-sort-actions">
+              <button type="button" id="todoSort">Sort tasks</button>
+              <button type="button" id="todoSortSave" hidden>Save sort</button>
+              <button type="button" id="todoSortCancel" hidden>Cancel</button>
+              <small id="todoSortHint"></small>
             </div>
+            <div id="todoList"></div>
+            <p class="workspace-account" id="todoStatus" aria-live="polite"></p>
+          </section>
 
+          <div class="workspace-tools">
+            <section class="workspace-card workspace-snapshot" aria-labelledby="csvHeading">
+              <h2 id="csvHeading">Shared parcel CSV</h2>
+              <strong id="sharedCsvTitle">No shared CSV uploaded</strong>
+              <div class="workspace-account" id="sharedCsvInfo">Available in Parcel Panel, OSD and Backlogs.</div>
+              <label class="shared-csv-upload" for="sharedCsvUpload">Upload or replace CSV</label>
+              <input id="sharedCsvUpload" type="file" accept=".csv,text/csv" aria-label="Upload shared parcel CSV">
+              <div class="workspace-account" id="sharedCsvStatus" role="status">Stored in this browser.</div>
+              <hr class="shared-csv-divider">
+              <h3>Last parcel summary</h3>
+              <strong id="snapshotTitle">No CSV imported yet</strong>
+              <div class="workspace-account" id="snapshotTime">Import a CSV in Parcel Panel to see a summary here.</div>
+              <div class="snapshot-metrics" id="snapshotMetrics" hidden>
+                <div>Total <strong id="snapshotTotal">0</strong></div>
+                <div>Delivered <strong id="snapshotDelivered">0</strong></div>
+                <div>Hold <strong id="snapshotHold">0</strong></div>
+                <div>Return / Exchange <strong id="snapshotReturn">0</strong></div>
+              </div>
+              <div class="workspace-account" id="snapshotOther"></div>
+              <button type="button" id="snapshotClear" class="snapshot-clear" hidden>Clear saved summary</button>
+            </section>
+
+            <section class="workspace-card workspace-notes-card" aria-labelledby="notesHeading">
+              <h2 id="notesHeading">Quick notes</h2>
+              <textarea id="workspaceNotes" placeholder="Write a note…" aria-labelledby="notesHeading"></textarea>
+              <p class="workspace-account" id="workspaceNoteStatus">Saved locally in this browser.</p>
+            </section>
           </div>
-
-
-          <!-- PROGRESS -->
-
-          <div class="todo-progress-label">
-
-            <span>Daily progress</span>
-
-            <strong id="todoPercent">0%</strong>
-
-          </div>
-
-          <div class="todo-progress">
-
-            <div id="todoBar" style="width:0%"></div>
-
-          </div>
-
-
-          <!-- ADD TASK -->
-
-          <form id="todoForm" class="todo-add">
-
-            <input
-              id="todoInput"
-              placeholder="Enter a new task..."
-              maxlength="500"
-              required
-              aria-label="New task"
-            >
-
-            <button type="submit">
-              + Add Task
-            </button>
-
-          </form>
-
-
-          <!-- PRIORITY SORTING -->
-
-          <div class="todo-sort-actions">
-
-            <button type="button" id="todoSort">
-              ↕ Sort Tasks
-            </button>
-
-            <button type="button" id="todoSortSave" hidden>
-              Save Sort
-            </button>
-
-            <button type="button" id="todoSortCancel" hidden>
-              Cancel
-            </button>
-
-            <small id="todoSortHint"></small>
-
-          </div>
-
-
-          <!-- TASK LIST -->
-
-          <div id="todoList"></div>
-
-          <div
-            class="workspace-account"
-            id="todoStatus"
-            aria-live="polite"
-          ></div>
-
-        </section>
-
+        </div>
       </div>
+    </section>
 
-    </div>
-
-  </section>
-
-
-  <!-- OPERATIONAL PAGE VIEWER -->
-
-  <iframe
-    id="viewer"
-    class="viewer-frame"
-    title="Panel content"
-    src="about:blank"
-    hidden
-  ></iframe>
-
-</main>
-
+    <iframe id="viewer" class="viewer-frame" title="Panel content" src="about:blank" hidden></iframe>
+  </main>
 </div>
-
 
 <script>
 
@@ -1505,7 +337,7 @@ async function refreshSharedCsvCard() {
     const record=await window.ADSharedParcelCSV.get();
     if(!record){
       title.textContent='No shared CSV uploaded';
-      info.textContent='Upload once here. Parcel, IP Call, OSD and Backlogs will load it by default.';
+      info.textContent='Upload once to use it in Parcel Panel, OSD and Backlogs.';
       return;
     }
     title.textContent=record.name;
@@ -1513,7 +345,7 @@ async function refreshSharedCsvCard() {
     const when=Number.isNaN(date.getTime())?'Previously saved':
       date.toLocaleString('en-GB',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'});
     info.textContent='Saved '+when+' · '+Math.round(record.bytes/1024).toLocaleString('en-US')+
-      ' KB · Available to Parcel, IP Call, OSD and Backlogs on this browser.';
+      ' KB · Available in Parcel Panel, OSD and Backlogs on this browser.';
   }catch(error){
     title.textContent='Shared CSV could not be read';
     info.textContent='Browser storage permission or capacity may be unavailable.';
@@ -1529,7 +361,7 @@ document.getElementById('sharedCsvUpload').addEventListener('change',async event
     await window.ADSharedParcelCSV.put(file);
     try{localStorage.removeItem('opsLatestParcelSnapshot');}catch{}
     renderParcelSnapshot();
-    status.textContent='✓ '+file.name+' saved. All four CSV panels will load it on opening.';
+    status.textContent=file.name+' saved for Parcel Panel, OSD and Backlogs.';
     await refreshSharedCsvCard();
   }catch(error){
     status.textContent='CSV was not replaced: '+error.message;
@@ -1585,23 +417,24 @@ const MobileMenu = (() => {
     'mobileMenuToggle'
   );
 
-  const menu = document.getElementById(
-    'operationalMenu'
-  );
+  const menu = document.getElementById('operationsSidebar');
 
   const overlay = document.getElementById(
     'mobileMenuOverlay'
   );
 
-  function setOpen(open) {
+  const mobileLayout = window.matchMedia('(max-width: 820px)');
 
+  function setOpen(open) {
+    const hadFocus = menu.contains(document.activeElement);
     menu.classList.toggle('mobile-open', open);
 
     overlay.classList.toggle('active', open);
 
-    toggle.textContent = open
-      ? '✕ Close'
-      : '☰ Menu';
+    toggle.textContent = open ? '×' : '☰';
+    toggle.setAttribute('aria-label', open ? 'Close tools menu' : 'Open tools menu');
+    if (open) menu.querySelector('#topHomeBtn')?.focus();
+    else if (hadFocus && mobileLayout.matches) toggle.focus();
 
     toggle.setAttribute(
       'aria-expanded',
@@ -1626,29 +459,13 @@ const MobileMenu = (() => {
 
   overlay.addEventListener('click', close);
 
-  menu.addEventListener('click', e => {
-
-    if (e.target.closest('button')) {
-      close();
-    }
-
-  });
-
   document.addEventListener('keydown', e => {
 
-    if (e.key === 'Escape') {
-      close();
-    }
+    if (e.key === 'Escape' && menu.classList.contains('mobile-open')) close();
 
   });
 
-  window.addEventListener('resize', () => {
-
-    if (window.innerWidth > 1200) {
-      close();
-    }
-
-  });
+  mobileLayout.addEventListener('change', close);
 
   window.addEventListener('hashchange', close);
 
@@ -2333,27 +1150,6 @@ function initWorkspace(user) {
   };
 
 
-  /* DAILY QUOTES */
-
-  const quotes = [
-
-    'Stay organized. Work smarter.',
-
-    'Small steps make big progress.',
-
-    'Focus on what matters.',
-
-    'Consistency builds success.',
-
-    'Make today productive.',
-
-    'Progress is better than perfection.',
-
-    'Good planning makes work easier.'
-
-  ];
-
-
   /* BANGLADESH CLOCK AND GREETING */
 
   function tick() {
@@ -2413,17 +1209,6 @@ function initWorkspace(user) {
         year: 'numeric'
 
       });
-
-
-    const day = Math.floor(
-
-      bdTime.getTime() / 86400000
-
-    );
-
-    el('workspaceQuote').textContent =
-
-      quotes[day % quotes.length];
 
   }
 
@@ -2726,9 +1511,7 @@ function initPanel() {
           if (page === 'pages/osd-panel/osd-panel.html') {
             target.searchParams.set('v', '20261206-six-hub-osd-1');
           }
-          if (page === 'pages/ip-call-verification/ip-call-verification.html') {
-            target.searchParams.set('v', '20261203-shared-csv-1');
-          }
+          target.searchParams.set('theme', '20261210');
           return target.href;
         })()
 
@@ -2752,11 +1535,21 @@ function initPanel() {
   function renderRoute(page) {
 
     if (!fbAuth.currentUser) return;
-    if (!page) { renderParcelSnapshot(); void refreshSharedCsvCard(); }
+    if (!page) {
+      renderParcelSnapshot();
+      void refreshSharedCsvCard();
+    }
 
     MobileMenu.close();
 
     const isHome = !page;
+    const title = tools.find(tool => tool.dataset.open === page)?.querySelector('.tool-label')?.textContent || 'Dashboard';
+    document.getElementById('activePanelTitle').textContent = title;
+    const mailMenu = document.getElementById('mailToolsMenu');
+    if (!window.matchMedia('(max-width: 820px)').matches && tools.some(tool => tool.dataset.open === page && mailMenu.contains(tool))) {
+      mailMenu.open = true;
+    }
+    viewer.title = isHome ? 'Panel content' : title;
 
     home.hidden = !isHome;
 
@@ -2859,14 +1652,11 @@ function initPanel() {
 
   /* TOOL BUTTON EVENTS */
 
-  tools.forEach(el => {
-
+  document.querySelectorAll('[data-open]').forEach(el => {
     el.addEventListener('click', () => {
-
       navigate(el.dataset.open);
-
+      document.getElementById('activePanelTitle').focus({ preventScroll: true });
     });
-
   });
 
 
@@ -2875,6 +1665,7 @@ function initPanel() {
   homeBtn.addEventListener('click', () => {
 
     navigate(null);
+    document.getElementById('activePanelTitle').focus({ preventScroll: true });
 
   });
 
