@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261215-cid-6"></script>
+<script defer src="osd-panel.js?v=20261215-parts-7"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -41,6 +41,14 @@
 #division-owners,#division-preview{padding:12px 14px;border:1px solid #d8e4ed;border-radius:12px;background:#f6fafc;color:#143b53;margin:12px 0}
 #division-owners summary,#division-preview summary{cursor:pointer;font-weight:700}
 #osd-summary{max-height:350px;overflow:auto}
+#cid-parts{padding:14px;background:#eff9f6;border:1px solid #b7ddd3;border-radius:14px;color:#143b53;margin:10px 0}
+#cid-parts[hidden]{display:none}
+#cid-parts-head{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px}
+#cid-parts-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px}
+#cid-parts-list button{padding:12px;text-align:left;background:white;color:#123f58;cursor:pointer;border:1px solid #b3d6ce;border-radius:10px;font:inherit}
+#cid-parts-list button[data-done=true]{background:#d0f2e6;border-color:#13826c}
+#cid-parts-list small{display:block;margin-top:5px;font-size:13px}
+#cid-parts p{font-size:14px;line-height:1.5;margin:9px 0}
 </style></head><body><main class="page-content osd-page">
   <header class="page-head osd-head">
     <div><span class="osd-eyebrow">MOULVIBAZAR · OPERATIONS</span>
@@ -59,9 +67,17 @@
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" id="osd-copy-division" class="btn btn-primary" disabled>Copy Overview Image</button>
-        <button type="button" id="osd-copy-scope" class="btn btn-primary" disabled>Copy CID</button>
+        <button type="button" id="osd-copy-scope" class="btn btn-primary" disabled>Copy all CIDs</button>
         <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div></div>
     <p id="osd-export-scope" style="font-weight:600;margin:10px 0">Both buttons use the selected division, cluster or hub and current filters.</p>
+    <section id="cid-parts" hidden>
+      <div id="cid-parts-head"><strong id="cid-parts-title">WhatsApp</strong>
+        <button class="btn btn-light" type="button" id="cid-txt">Download all CIDs (.txt)</button>
+      </div>
+      <p>Paste each part before copying the next. Check the last CID in WhatsApp. A tick means copied, not sent.</p>
+      <div id="cid-parts-list"></div>
+      <p id="cid-parts-feedback" role="status" aria-live="polite"></p>
+    </section>
     <div id="osd-division-feedback" class="osd-copy-status" role="status" aria-live="polite"></div>
     <details id="osd-division-report" hidden style="margin:10px 0"><summary style="cursor:pointer">Preview selected overview image</summary><button type="button" class="btn btn-light" id="osd-download-division" style="margin:12px 0">Download PNG</button><canvas id="osd-division-image" role="img" style="display:block;width:100%;max-width:900px;height:auto;border-radius:12px"></canvas></details>
     <div id="division-scopes" aria-label="Filter by cluster"></div>
