@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261215-scope-5"></script>
+<script defer src="osd-panel.js?v=20261215-cid-6"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -59,7 +59,7 @@
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" id="osd-copy-division" class="btn btn-primary" disabled>Copy Overview Image</button>
-        <button type="button" id="osd-copy-scope" class="btn btn-primary" disabled>Copy CID + Issue</button>
+        <button type="button" id="osd-copy-scope" class="btn btn-primary" disabled>Copy CID</button>
         <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div></div>
     <p id="osd-export-scope" style="font-weight:600;margin:10px 0">Both buttons use the selected division, cluster or hub and current filters.</p>
     <div id="osd-division-feedback" class="osd-copy-status" role="status" aria-live="polite"></div>
@@ -99,11 +99,11 @@
       </div>
       <div class="osd-copy-bar">
         <div id="hub-copy-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
-        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID + Issue</button>
+        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">Both copy options follow the selected area, issue status and search. Select Division to reset the area.</p>
-      <details id="division-preview"><summary>Preview CID + Issue</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+      <p class="osd-explanation">CIDs are listed one per line, grouped by hub. Both copy options follow the selected area, issue status and search. Select Division to reset the area.</p>
+      <details id="division-preview"><summary>Preview CIDs by hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>

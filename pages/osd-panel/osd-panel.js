@@ -188,22 +188,15 @@ $('osd-state-filter').addEventListener('change',()=>{
   renderIssues();
 });
 /* Copying a reminder never writes to the tracker. */
-function issueText(x){
-  const detail=trim(x.data[11])||trim(x.data[10])||trim(x.data[9])||'—';
-  return 'CID: '+x.cid+'\nIssue: '+detail;
-}
 function scopedText(list,hub){
-  if(hub!=='all')return list.filter(x=>x.hub===hubIndex(hub)).map(issueText).join('\n\n');
+  const lines=i=>list.filter(x=>x.hub===i).map(x=>x.cid).join('\n');
+  if(hub!=='all')return lines(hubIndex(hub));
   const blocks=[];
-  for(const [name,hubs] of Object.entries(clusters)){
-    if(scope!=='Division'&&scope!==name)continue;
-    const parts=[];
-    for(const h of hubs){
-      const i=hubIndex(h),items=list.filter(x=>x.hub===i);
-      if(items.length)parts.push('*'+h+'*\n'+items.map(issueText).join('\n\n'));
-    }
-    if(parts.length)blocks.push('*'+name+' Cluster*\n\n'+parts.join('\n\n'));
-  }
+  HUBS.forEach((name,i)=>{
+    if(!inScope(i))return;
+    const ids=lines(i);
+    if(ids)blocks.push('*'+name+'*\n'+ids);
+  });
   return blocks.join('\n\n');
 }
 async function copyText(textValue,label,statusId='osd-copy-status'){
@@ -307,7 +300,7 @@ function refreshCopyButtons(list){
   universal.title=area+' · '+label;
   universal.onclick=()=>{if(!busy&&draft)void copyText(draft,area,'osd-division-feedback')};
   selected.hidden=all;selected.disabled=all||!draft;
-  selected.textContent='Copy CID + Issue · '+hub;
+  selected.textContent='Copy CID · '+hub;
   selected.onclick=()=>void copyText(draft,hub);
   $('draft-body').textContent=draft||'No matching issues.';
   const root=$('hub-copy-list');root.replaceChildren();
@@ -316,7 +309,7 @@ function refreshCopyButtons(list){
       if(!inScope(i))return;
       const content=scopedText(list,name);
       if(!content)return;
-      const button=node('button','Copy · '+name,'btn btn-light');
+      const button=node('button','Copy CID · '+name,'btn btn-light');
       button.type='button';
       button.onclick=()=>void copyText(content,name);
       root.append(button);
@@ -487,9 +480,9 @@ function renderIssues(){
     if(ours)card.append(issueEditor(x));
     {
       const actions=node('div','','osd-issue-actions');
-      const copy=node('button','Copy CID + Issue','btn btn-light');
+      const copy=node('button','Copy CID','btn btn-light');
       copy.type='button';
-      copy.addEventListener('click',()=>void copyText(issueText(x),x.cid+' issue'));
+      copy.addEventListener('click',()=>void copyText(x.cid,'CID'));
       const buttons=node('div','','osd-row-buttons');
       if(!ours&&x.newIssue&&WRITABLE.includes(HUBS[x.hub])){
         const pick=node('button','Pick / In Progress','btn btn-primary osd-pick-other');
