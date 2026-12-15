@@ -3,6 +3,18 @@
 const SHEET_ID='1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4';
 const OWN='Moulvibazar-Barlekha';
 const HUBS=[OWN,'Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
+const WRITABLE=HUBS.slice();
+const clusters={
+  Moulvibazar:WRITABLE,
+  Sylhet:['Beanibazar','Gowainghat','Jaintiapur','Kanaighat','Sadar'].map(h=>'Sylhet-'+h),
+  Surma:['Bishwanath','Dakshin Surma','Fenchuganj','Golapganj','Osmaninagar'].map(h=>'Sylhet-'+h),
+  Habiganj:['Chunarughat','Madhabpur','Nabiganj','Sadar'].map(h=>'Habiganj-'+h),
+  Sunamganj:['Chhatak','Derai','Jagannathpur','Sadar'].map(h=>'Sunamganj-'+h)
+};
+HUBS.splice(0,HUBS.length,...Object.values(clusters).flat());
+let scope='Division',owners=new Map(),people=new Map(),draft='';
+const inScope=i=>scope==='Division'||clusters[scope].includes(HUBS[i]);
+const clusterOf=i=>Object.keys(clusters).find(c=>clusters[c].includes(HUBS[i]));
 const ACTIVE_ID=2010372462, OPS_ID=897493425;
 const STATUSES=['Pending','In progress','Completed','Not possible','Critical issue'];
 const FINAL_RESPONSES=['Delivered','Return','Paid Return','Price Change','Partial','Exchange'];
@@ -54,9 +66,9 @@ function settingsSave(){
   notify('osd-settings-feedback','Saved Google OAuth Client ID in this browser.','success');controls();
 }
 $('osd-save-settings').addEventListener('click',settingsSave);
-async function api(path,body=null,method='GET'){
+async function api(path,body=null,method='GET',sheetId=SHEET_ID){
   if(!connected())throw new Error('Google session expired. Connect again.');
-  const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+path,{
+  const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+sheetId+path,{
     method,headers:{Authorization:'Bearer '+auth.token(),...(body?{'Content-Type':'application/json'}:{})},
     ...(body?{body:JSON.stringify(body)}:{})
   });
@@ -165,7 +177,7 @@ for(const [tab,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-compl
 }
 for(const hub of HUBS){
   $('osd-hub-filter').add(new Option(hub,hub));
-  $('osd-own-hub').add(new Option(hub,hub,hub===OWN,hub===OWN));
+  if(WRITABLE.includes(hub))$('osd-own-hub').add(new Option(hub,hub,hub===OWN,hub===OWN));
 }
 for(const id of ['osd-hub-filter','osd-search'])
   $(id).addEventListener(id==='osd-search'?'input':'change',renderIssues);
@@ -173,7 +185,7 @@ $('osd-state-filter').addEventListener('change',()=>{
   renderSummary();
   renderIssues();
 });
-/* Group-ready messages for the other five hubs: read-only, no Sheet writes. */
+/* Copying a reminder never writes to the tracker. */
 function groupMessage(hub,items,onlyNew=false){
   const content=items.map((issue,index)=>{
     const row=issue.data;
@@ -188,12 +200,6 @@ function groupMessage(hub,items,onlyNew=false){
   }).join('\n\n');
   return '*'+hub+' — '+(onlyNew?'New/Unpicked ':'')+'OSD Issues ('+items.length+')*\n\n'+content+
     '\n\nPlease check these issues and update the OSD sheet.';
-}
-function copyGroups(indices){
-  return indices.map(i=>{
-    const group=issues.filter(issue=>issue.hub===i&&issue.newIssue);
-    return group.length?groupMessage(HUBS[i],group,true):'';
-  }).filter(Boolean).join('\n\n------------------------------\n\n');
 }
 async function copyText(textValue,label){
   if(!textValue){
@@ -222,37 +228,105 @@ async function copyText(textValue,label){
     prompt('Copy this OSD message and paste into your group:',textValue);
   }
 }
-function refreshCopyButtons(){
-  const other=issues.some(item=>item.hub>0&&item.newIssue);
-  const i=hubIndex($('osd-hub-filter').value);
-  const selected=i>0&&issues.some(item=>item.hub===i&&item.newIssue);
-  $('osd-copy-other-hubs').disabled=!lastCheck||!other;
-  $('osd-copy-selected-hub').disabled=!lastCheck||!selected;
+function readRoster(cols){
+  const names=new Map();
+  if(!['Hub Name','Name','Job Status','In-Charge Type'].every((h,i)=>lower(cols[i]?.[0]?.[0]).startsWith(lower(h))))throw Error('Directory columns changed');
+  cols[0].forEach(([hub],i)=>{
+    const k=hubIndex(hub),name=trim(cols[1][i]?.[0]);
+    if(k<0||!name||lower(cols[2][i]?.[0])!=='active'||lower(cols[3][i]?.[0])!=='ob')return;
+    if(!names.has(k))names.set(k,new Set());
+    names.get(k).add(name);
+  });
+  return names;
 }
-$('osd-copy-other-hubs').addEventListener('click',()=>{
-  const msg=copyGroups([1,2,3,4,5]);
-  void copyText(msg,'Other five hubs message');
-});
-$('osd-copy-selected-hub').addEventListener('click',()=>{
-  const i=hubIndex($('osd-hub-filter').value);
-  if(i<1){notify('osd-copy-status','Select one of the other five hubs first.');return;}
-  void copyText(copyGroups([i]),HUBS[i]+' message');
-});
+async function loadRoster(){
+  const query=new URLSearchParams();
+  for(const col of ['C','E','L','N'])query.append('ranges',"'In-charge Data (All)'!"+col+'1:'+col);
+  const response=await api('/values:batchGet?'+query,null,'GET','1X_NuAi2TcyaNGcu-Fpbvw3xlV4m22_yx52cMau8_dBs');
+  return readRoster(response.valueRanges.map(r=>r.values||[]));
+}
+function setRoster(names){
+  people=names;owners.clear();
+  for(const [i,options] of names){
+    let saved='';
+    try{saved=localStorage.getItem('osdOwner:'+HUBS[i])}catch{}
+    if(options.has(saved))owners.set(i,saved);
+    else if(options.size===1)owners.set(i,[...options][0]);
+  }
+  $('directory-state').textContent=names.size?names.size+' / 24 hubs with active outbound staff. Confirm the duty owner for shared hubs. Choices stay on this device.':'Directory unavailable. Reminders use hub labels only.';
+}
+function showOwners(){
+  const root=$('owner-list');root.replaceChildren();
+  HUBS.forEach((hub,i)=>{
+    if(!inScope(i))return;
+    const label=node('label',hub),choice=node('select');
+    choice.add(new Option('Choose in-charge…',''));
+    for(const name of people.get(i)||[])choice.add(new Option(name,name));
+    choice.value=owners.get(i)||'';choice.disabled=!people.has(i);
+    choice.onchange=()=>{
+      owners.set(i,choice.value);
+      try{localStorage.setItem('osdOwner:'+hub,choice.value)}catch{}
+      renderSummary();renderIssues();
+    };
+    label.append(choice);root.append(label);
+  });
+}
+function showScopes(){
+  const root=$('division-scopes');root.replaceChildren();
+  for(const [name,hubs] of Object.entries({Division:HUBS,...clusters})){
+    const list=issues.filter(x=>hubs.includes(HUBS[x.hub])&&x.newIssue);
+    const b=node('button');b.type='button';b.setAttribute('aria-pressed',String(name===scope));
+    b.append(node('strong',name+' · '+hubs.length),node('small',lastCheck?list.length+' unpicked · '+new Set(list.map(x=>x.hub)).size+' hubs':'Awaiting check'));
+    b.onclick=()=>{
+      scope=name;
+      const select=$('osd-hub-filter');select.replaceChildren(new Option('All hubs in scope','all'));
+      for(const hub of hubs)select.add(new Option(hub,hub));
+      $('osd-search').value='';tabsSelect('monitor');renderSummary();renderIssues();
+    };
+    root.append(b);
+  }
+  showOwners();
+}
+function reminders(list){
+  const sections=[];
+  for(const [name,hubs] of Object.entries(clusters)){
+    const lines=[];
+    for(const hub of hubs){
+      const i=hubIndex(hub),items=list.filter(x=>x.hub===i&&x.newIssue);
+      if(!items.length)continue;
+      lines.push(hub+' · '+(owners.get(i)?'@'+owners.get(i):'Hub In-charge')+' ('+items.length+')',
+        ...items.map(x=>'• '+x.id+' | CID: '+x.cid+(lower(x.data[26])==='in progress'?' (In progress)':'')));
+    }
+    if(lines.length)sections.push('*'+name+' Cluster*\n'+lines.join('\n'));
+  }
+  return sections.length?'*OSD | Layer 1 response pending*\n\n'+sections.join('\n\n')+'\n\nঅনুগ্রহ করে নিজ নিজ হাবের ID চেক করে OSD শিটে Layer 1 Response আপডেট দিন।':'';
+}
+function refreshCopyButtons(list){
+  draft=lastCheck?reminders(list):'';
+  $('draft-body').textContent=draft||'No visible unpicked issues.';
+  $('osd-copy-other-hubs').disabled=!draft;
+  $('osd-copy-selected-hub').disabled=!draft||$('osd-hub-filter').value==='all';
+  notify('osd-copy-status','');
+}
+for(const id of ['osd-copy-other-hubs','osd-copy-selected-hub'])
+  $(id).onclick=()=>void copyText(draft,'OSD reminders');
 function renderSummary(){
+  showScopes();
   const out=$('osd-summary');out.replaceChildren();
   const filter=$('osd-state-filter'),mode=filter.value;
   const label=filter.selectedOptions?.[0]?.textContent?.trim()||
     ({new:'New / Unpicked',all:'All Issues',pending:'Pending',in_progress:'In Progress',
       completed:'Completed',not_possible:'Not Possible',critical_issue:'Critical Issue',
       active:'Not Completed / Open'})[mode]||mode;
-  $('osd-overview-status').textContent='Showing '+label+' issues across all six hubs';
+  $('osd-overview-status').textContent='Showing '+label+' · '+scope+' · hub totals before search';
   for(const [i,hub] of HUBS.entries()){
+    if(!inScope(i))continue;
     const group=issues.filter(row=>row.hub===i);
     const shown=group.filter(row=>matchesIssueStatus(row,mode)).length;
     const fresh=group.filter(row=>row.newIssue).length;
     const card=node('button','','osd-hub-card'+(i===0?' osd-own':''));
     card.type='button';
-    card.append(node('strong',hub),
+    card.append(node('strong',hub),node('small',clusterOf(i)+' · '+(owners.get(i)||'Choose in-charge')),
       node('span',String(shown),'osd-hub-new'),
       node('small',label+' · '+group.length+' total · '+fresh+' new'));
     card.title=hub+': '+shown+' '+label+' issue(s)';
@@ -279,12 +353,13 @@ function matchesIssueStatus(issue,filter){
 function renderIssues(){
   const hub=$('osd-hub-filter').value,mode=$('osd-state-filter').value,query=lower($('osd-search').value);
   const matches=issues.filter(x=>{
+    if(!inScope(x.hub))return false;
     if(hub!=='all'&&x.hub!==hubIndex(hub))return false;
     if(!matchesIssueStatus(x,mode))return false;
     return !query||[x.id,x.cid,...[4,7,9,10,11,16,19,26,27].map(i=>x.data[i]||'')].some(s=>lower(s).includes(query));
   });
   $('osd-results-count').textContent=matches.length+' issue'+(matches.length===1?'':'s');
-  refreshCopyButtons();
+  refreshCopyButtons(matches);
   const out=$('osd-issues');out.replaceChildren();
   if(!lastCheck||!matches.length){
     out.append(node('p',lastCheck?'No issues match this filter.':'Connect and click Check Now to load issues.','osd-empty'));return;
@@ -293,7 +368,7 @@ function renderIssues(){
     const r=x.data,ours=x.hub===0;
     const card=node('article','','osd-issue'+(x.newIssue?' is-new':'')+(ours?' is-own':''));
     const top=node('div','','osd-issue-top');
-    top.append(node('strong',x.cid));
+    top.append(node('strong',x.cid),node('small',clusterOf(x.hub)+' · '+(owners.get(x.hub)||'Hub in-charge')));
     const badge=node('div','','osd-issue-badges');
     badge.append(node('span',HUBS[x.hub],'osd-pill'+(ours?' own':'')));
     if(x.newIssue)badge.append(node('span','New / Unpicked','osd-pill new'));
@@ -308,9 +383,9 @@ function renderIssues(){
       const actions=node('div','','osd-issue-actions');
       const copy=node('button','Copy Issue Message','btn btn-light');
       copy.type='button';
-      copy.addEventListener('click',()=>void copyText(groupMessage(HUBS[x.hub],[x]),x.cid+' issue'));
+      copy.addEventListener('click',()=>void copyText(x.newIssue?reminders([x]):groupMessage(HUBS[x.hub],[x]),x.cid+' issue'));
       const buttons=node('div','','osd-row-buttons');
-      if(x.newIssue){
+      if(x.newIssue&&WRITABLE.includes(HUBS[x.hub])){
         const pick=node('button','Pick / In Progress','btn btn-primary osd-pick-other');
         pick.type='button';pick.disabled=busy||!connected();
         pick.addEventListener('click',()=>void pickOtherIssue(x));
@@ -330,6 +405,7 @@ async function readActiveIssue(issue){
   return latest;
 }
 async function writeActiveIssue(issue,changes){
+  if(!WRITABLE.includes(HUBS[issue.hub]))throw Error("Read-only hub");
   await api(':batchUpdate',{requests:Object.entries(changes).map(([column,value])=>({
     updateCells:{
       start:{sheetId:ACTIVE_ID,rowIndex:issue.row-1,columnIndex:Number(column)},
@@ -342,7 +418,7 @@ async function writeActiveIssue(issue,changes){
   renderSummary();renderIssues();
 }
 async function pickOtherIssue(issue){
-  if(busy||!connected()||!issue.newIssue)return;
+  if(!WRITABLE.includes(HUBS[issue.hub])||busy||!connected()||!issue.newIssue)return;
   busy=true;controls();
   try{
     const latest=await readActiveIssue(issue);
@@ -437,11 +513,14 @@ async function checkNow(){
     if(active?.sheetId!==ACTIVE_ID)throw new Error('Active tab was changed.');
     const rows=await getValues('Active','A1:AB'+(active.gridProperties?.rowCount||1888));
     if(rows[0]?.[3]!=='Consignment ID'||rows[0]?.[7]!=='Concern Hub')throw new Error('Active sheet header changed.');
+    if(![0,16,21,26].every((i,k)=>rows[0][i]===['Issue ID','Layer 1 Response (HUB Incharge)','ISSUE STATUS','Ops Status'][k]))throw Error('Response columns changed.');
+    const directory=await loadRoster().catch(()=>new Map());
+    setRoster(directory);
     issues=parseActive(rows);lastCheck=Date.now();
     $('osd-last-check').textContent='Last checked: '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'}).format(new Date(lastCheck));
     renderSummary();renderIssues();
-    message('Checked '+issues.length+' issues from six Moulvibazar hubs.','success');
-  }catch(err){message('Check failed: '+err.message,'error')}
+    message('Checked '+issues.length+' issues across Sylhet Division.','success');
+  }catch(err){issues=[];lastCheck=0;renderSummary();renderIssues();$('osd-last-check').textContent='Refresh required';message('Check failed: '+err.message,'error')}
   finally{busy=false;controls()}
 }
 $('osd-check').addEventListener('click',checkNow);
@@ -642,7 +721,7 @@ async function submitComplaint(event){
   if(!(categoryMap.get(category)||[]).includes(sub)||!feedback){
     notify('osd-complaint-feedback','Select a valid Category, Sub Category and write HUB Feedback.','error');return;
   }
-  if(!HUBS.includes(hub)){
+  if(!WRITABLE.includes(hub)){
     notify('osd-complaint-feedback','Select a valid hub.','error');return;
   }
   busy=true;controls();notify('osd-complaint-feedback','Finding the next available complaint row…');
@@ -672,5 +751,5 @@ async function submitComplaint(event){
   finally{busy=false;controls()}
 }
 $('osd-complaint-form').addEventListener('submit',submitComplaint);
-tabsSelect('monitor');controls();lookupMerchant();void restoreCsv();
+showScopes();tabsSelect('monitor');controls();lookupMerchant();void restoreCsv();
 window.__osdPanelBooted = true;

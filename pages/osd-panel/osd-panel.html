@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261206-six-hub-osd-1"></script>
+<script defer src="osd-panel.js?v=20261215-division-1"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -31,11 +31,21 @@
     }, 800);
   });
 </script>
-</head><body><main class="page-content osd-page">
+<style>
+#division-scopes,#owner-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:14px 0}
+#division-scopes button{background:white;color:#183750;border:1px solid #cbdbe6;border-radius:13px;text-align:left;padding:14px;font:inherit;cursor:pointer}
+#division-scopes button[aria-pressed=true]{background:#123f58;color:white}
+#division-scopes small,#owner-list select{display:block;margin-top:6px;width:100%}
+#owner-list{grid-template-columns:repeat(auto-fit,minmax(235px,1fr))}
+#owner-list label{font-size:13px;font-weight:600}#owner-list select{padding:9px;border-radius:8px;border:1px solid #cad9df}
+#division-owners,#division-preview{padding:12px 14px;border:1px solid #d8e4ed;border-radius:12px;background:#f6fafc;color:#143b53;margin:12px 0}
+#division-owners summary,#division-preview summary{cursor:pointer;font-weight:700}
+#osd-summary{max-height:350px;overflow:auto}
+</style></head><body><main class="page-content osd-page">
   <header class="page-head osd-head">
     <div><span class="osd-eyebrow">MOULVIBAZAR · OPERATIONS</span>
       <h1 class="page-title">OSD Issue & Complaint Panel</h1>
-      <p class="page-sub">Issue monitor and Ops complaints for all six hubs</p>
+      <p class="page-sub">Sylhet Division · 5 clusters · 24 hubs</p>
       <a class="osd-sheet-link" href="https://docs.google.com/spreadsheets/d/1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4/edit" target="_blank" rel="noopener noreferrer">Open source OSD Google Sheet ↗</a>
     </div>
     <div class="osd-head-actions">
@@ -46,8 +56,11 @@
   </header>
 
   <section class="osd-summary-area">
-    <div class="osd-section-head"><div><h2>Six Hub Overview</h2><p id="osd-overview-status">Showing New / Unpicked issues across all six hubs</p></div>
+    <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div>
+    <div id="division-scopes" aria-label="Filter by cluster"></div>
+    <details id="division-owners"><summary>Hub in-charges · choose who to tag</summary>
+    <p id="directory-state" role="status">Check Now loads active outbound in-charges. Choose a person when more than one is listed.</p><div id="owner-list"></div></details>
     <div id="osd-summary" class="osd-summary">
       <div class="osd-empty">Connect Google Sheet, then click Check Now.</div>
     </div>
@@ -61,11 +74,11 @@
   <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
     <div class="card osd-section">
       <div class="osd-section-head"><div><h2>Active Issues</h2>
-        <p>Pick new issues for any of the six hubs. For the other five hubs, picking sets Layer 1 Response to Hub Informed and Ops Status to In progress. Barlekha also supports manual updates.</p></div>
+        <p>Division monitoring is read-only outside Moulvibazar. Pick and complaint tools remain available for the original six hubs.</p></div>
         <span class="osd-count" id="osd-results-count">0 issues</span>
       </div>
       <div class="osd-filters">
-        <label>Hub<select id="osd-hub-filter"><option value="all">All six hubs</option></select></label>
+        <label>Hub<select id="osd-hub-filter"><option value="all">All hubs in scope</option></select></label>
         <label>Issue Status (Ops Status)<select id="osd-state-filter">
           <option value="new" selected>New / Unpicked</option>
           <option value="all">All Issues</option>
@@ -76,14 +89,15 @@
           <option value="critical_issue">Critical Issue</option>
           <option value="active">Not Completed / Open</option>
         </select></label>
-        <label class="osd-search-label">Search by CID / Issue Details<input id="osd-search" type="search" placeholder="Search CID, merchant, issue..."></label>
+        <label class="osd-search-label">Search Issue ID / CID / Details<input id="osd-search" type="search" placeholder="Issue ID, CID, merchant…"></label>
       </div>
       <div class="osd-copy-bar">
-        <button id="osd-copy-other-hubs" type="button" class="btn btn-light" disabled>Copy Other 5 Hubs · New Issues</button>
-        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy Selected Hub · New Issues</button>
+        <button id="osd-copy-other-hubs" type="button" class="btn btn-light" disabled>Copy displayed reminders</button>
+        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy selected hub</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">New / Unpicked is the default. The six Hub Overview counts follow the selected Issue Status filter; All Issues shows every issue, including Completed. Copy buttons still copy only new/unpicked issues and never change the Sheet.</p>
+      <p class="osd-explanation">Reminders include only visible open issues with a blank Layer 1 response. A hub label replaces any unconfirmed name. Select the actual @mention in your group before sending.</p>
+      <details id="division-preview"><summary>Preview group message</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>
