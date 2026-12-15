@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261215-hub-copy-2"></script>
+<script defer src="osd-panel.js?v=20261215-overview-3"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -57,7 +57,11 @@
 
   <section class="osd-summary-area">
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
-      <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <button type="button" id="osd-copy-division" class="btn btn-primary" disabled>Copy Division Overview</button>
+        <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div></div>
+    <div id="osd-division-feedback" class="osd-copy-status" role="status" aria-live="polite"></div>
+    <details id="osd-division-report" hidden style="margin:10px 0"><summary style="cursor:pointer">Preview division report · all 24 hubs</summary><pre id="osd-division-text" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:all"></pre></details>
     <div id="division-scopes" aria-label="Filter by cluster"></div>
     <details id="division-owners"><summary>Hub in-charges · reference only</summary>
     <p id="directory-state" role="status">Check Now loads active outbound in-charges. Choose a person when more than one is listed.</p><div id="owner-list"></div></details>

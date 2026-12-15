@@ -45,6 +45,7 @@ let csvRows=[],csvName='',csvColumns={cid:'',merchant:''},parcels=new Map(),conf
 let csvImportSequence=0;
 const connected=()=>auth.valid();
 function controls(){
+  $('osd-copy-division').disabled=busy||!lastCheck;
   $('osd-connect').disabled=busy||auth.pending;
   $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
   $('osd-check').disabled=busy||auth.pending||!connected();
@@ -193,9 +194,9 @@ function issueText(x){
 function hubText(list,i){
   return list.filter(x=>x.newIssue&&x.hub===i).map(issueText).join('\n\n');
 }
-async function copyText(textValue,label){
+async function copyText(textValue,label,statusId='osd-copy-status'){
   if(!textValue){
-    notify('osd-copy-status','No new/unpicked issues to copy.');return;
+    notify(statusId,'No new/unpicked issues to copy.');return;
   }
   let success=false;
   try{
@@ -213,10 +214,10 @@ async function copyText(textValue,label){
     input.remove();
   }
   if(success){
-    notify('osd-copy-status',label+' copied. Paste into your group.','success');
+    notify(statusId,label+' copied. Paste into your group.','success');
   }else{
     // Browsers denying clipboard still let the user copy from a prompt manually.
-    notify('osd-copy-status','Browser blocked auto-copy; use Ctrl+C in the opened dialog.','error');
+    notify(statusId,'Browser blocked auto-copy; use Ctrl+C in the opened dialog.','error');
     prompt('Copy this OSD message and paste into your group:',textValue);
   }
 }
@@ -304,6 +305,22 @@ function refreshCopyButtons(list){
   }
   notify('osd-copy-status','');
 }
+function divisionReport(rows,mode,label,stamp){
+  const counts=HUBS.map(()=>0);
+  for(const row of rows)if(matchesIssueStatus(row,mode))counts[row.hub]++;
+  const total=counts.reduce((a,b)=>a+b,0);
+  const lines=['*Sylhet Division | OSD Overview*',stamp+' (Dhaka)',
+    label+' · '+total+' issues · '+counts.filter(Boolean).length+'/'+HUBS.length+' hubs'];
+  for(const [name,hubs] of Object.entries(clusters)){
+    const values=hubs.map(h=>counts[HUBS.indexOf(h)]);
+    lines.push('','*'+name+' Cluster · '+values.reduce((a,b)=>a+b,0)+'*');
+    hubs.forEach((hub,i)=>lines.push('• '+hub+' — '+values[i]));
+  }
+  return lines.join('\n');
+}
+$('osd-copy-division').onclick=()=>{
+  if(!busy&&lastCheck)void copyText($('osd-division-text').textContent,'Division overview','osd-division-feedback');
+};
 function renderSummary(){
   showScopes();
   const out=$('osd-summary');out.replaceChildren();
@@ -312,6 +329,10 @@ function renderSummary(){
     ({new:'New / Unpicked',all:'All Issues',pending:'Pending',in_progress:'In Progress',
       completed:'Completed',not_possible:'Not Possible',critical_issue:'Critical Issue',
       active:'Not Completed / Open'})[mode]||mode;
+  $('osd-division-report').hidden=!lastCheck;
+  $('osd-division-text').textContent=lastCheck?divisionReport(issues,mode,label,$('osd-last-check').textContent):'';
+  $('osd-copy-division').title='All 24 hubs · '+label+' · ignores hub and search filters';
+  notify('osd-division-feedback','');
   $('osd-overview-status').textContent='Showing '+label+' · '+scope+' · hub totals before search';
   for(const [i,hub] of HUBS.entries()){
     if(!inScope(i))continue;
