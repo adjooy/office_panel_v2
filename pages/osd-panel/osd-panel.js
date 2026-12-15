@@ -305,21 +305,78 @@ function refreshCopyButtons(list){
   }
   notify('osd-copy-status','');
 }
-function divisionReport(rows,mode,label,stamp){
+function drawDivision(canvas,rows,mode,label,stamp){
   const counts=HUBS.map(()=>0);
   for(const row of rows)if(matchesIssueStatus(row,mode))counts[row.hub]++;
   const total=counts.reduce((a,b)=>a+b,0);
-  const lines=['*Sylhet Division | OSD Overview*',stamp+' (Dhaka)',
-    label+' · '+total+' issues · '+counts.filter(Boolean).length+'/'+HUBS.length+' hubs'];
-  for(const [name,hubs] of Object.entries(clusters)){
+  const groups=Object.entries(clusters).map(([name,hubs])=>{
     const values=hubs.map(h=>counts[HUBS.indexOf(h)]);
-    lines.push('','*'+name+' Cluster · '+values.reduce((a,b)=>a+b,0)+'*');
-    hubs.forEach((hub,i)=>lines.push('• '+hub+' — '+values[i]));
+    return {name,hubs,values,total:values.reduce((a,b)=>a+b,0)};
+  });
+  canvas.width=2400;canvas.height=2512;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(2,2);
+  const ink='#112e43',teal='#006d68',muted='#496476',white='#ffffff';
+  function rect(x,y,w,h,bg,r=0){
+    ctx.fillStyle=bg;ctx.beginPath();
+    if(r&&ctx.roundRect)ctx.roundRect(x,y,w,h,r);
+    else ctx.rect(x,y,w,h);
+    ctx.fill();
   }
-  return lines.join('\n');
+  function txt(v,x,y,size,color=ink,bold=false,right=false,width=510){
+    ctx.fillStyle=color;ctx.font=(bold?'700 ':'500 ')+size+'px Arial, sans-serif';
+    ctx.textAlign=right?'right':'left';ctx.textBaseline='middle';
+    ctx.fillText(String(v),x,y,width);
+  }
+  rect(0,0,1200,1256,'#eaf1f5');
+  rect(0,0,1200,164,ink);
+  rect(36,35,8,90,'#f9c348',4);
+  txt('SYLHET DIVISION    /    OSD',66,49,24,'#91e3d9',true);
+  txt(label,64,105,44,white,true,false,740);
+  txt(total,1158,68,64,'#ffcf62',true,true,320);
+  txt('issues across '+counts.filter(Boolean).length+' of '+HUBS.length+' hubs',1158,123,23,white,false,true,370);
+  function card(x,y,title,value,items,summary=false){
+    const head=summary?teal:ink,h=items.length===6||summary?368:items.length===5?320:272;
+    rect(x,y,554,h,white,18);
+    rect(x,y,554,66,head,18);rect(x,y+33,554,33,head);
+    txt(title,x+22,y+34,27,white,true,false,390);
+    txt(value,x+531,y+34,31,'#ffda7a',true,true,110);
+    items.forEach(([name,num],i)=>{
+      const sy=y+74+i*(summary?57:48);
+      if(i%2)rect(x+8,sy,538,summary?57:48,'#f1f6f9',8);
+      const cy=sy+(summary?28:24);
+      txt(name,x+22,cy,summary?26:25,ink,summary,false,422);
+      txt(num,x+531,cy,26,num?teal:muted,true,true,85);
+    });
+  }
+  card(32,188,'Division overview',total,groups.map(g=>[g.name+' Cluster',g.total]),true);
+  const places=[[614,188],[32,576],[614,576],[32,916],[614,916]];
+  groups.forEach((g,i)=>card(...places[i],g.name+' Cluster',g.total,g.hubs.map((h,k)=>[h,g.values[k]])));
+  txt(stamp+' (Dhaka)',34,1222,22,muted,false,false,790);
+  txt('5 CLUSTERS   /   24 HUBS',1166,1222,20,muted,true,true,340);
+  canvas.setAttribute('aria-label',label+' · '+total+' issues · '+stamp);
 }
-$('osd-copy-division').onclick=()=>{
-  if(!busy&&lastCheck)void copyText($('osd-division-text').textContent,'Division overview','osd-division-feedback');
+function divisionPNG(){
+  return new Promise((resolve,reject)=>$('osd-division-image').toBlob(blob=>blob?resolve(blob):reject(Error('PNG unavailable')),'image/png'));
+}
+$('osd-copy-division').onclick=async()=>{
+  if(busy||!lastCheck)return;
+  try{
+    if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error('Image clipboard unavailable');
+    await navigator.clipboard.write([new ClipboardItem({'image/png':divisionPNG()})]);
+    notify('osd-division-feedback','Overview image copied. Paste it into your group.','success');
+  }catch{
+    $('osd-division-report').open=true;
+    notify('osd-division-feedback','Image copy blocked. Use Download PNG below to share the image.','error');
+  }
+};
+$('osd-download-division').onclick=async()=>{
+  if(!lastCheck||busy)return;
+  try{
+    const url=URL.createObjectURL(await divisionPNG()),a=document.createElement('a');
+    a.href=url;a.download='Sylhet-OSD-'+lastCheck+'.png';document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }catch{notify('osd-division-feedback','PNG export failed. Refresh and try again.','error')}
 };
 function renderSummary(){
   showScopes();
@@ -330,7 +387,7 @@ function renderSummary(){
       completed:'Completed',not_possible:'Not Possible',critical_issue:'Critical Issue',
       active:'Not Completed / Open'})[mode]||mode;
   $('osd-division-report').hidden=!lastCheck;
-  $('osd-division-text').textContent=lastCheck?divisionReport(issues,mode,label,$('osd-last-check').textContent):'';
+  if(lastCheck)drawDivision($('osd-division-image'),issues,mode,label,$('osd-last-check').textContent);
   $('osd-copy-division').title='All 24 hubs · '+label+' · ignores hub and search filters';
   notify('osd-division-feedback','');
   $('osd-overview-status').textContent='Showing '+label+' · '+scope+' · hub totals before search';
