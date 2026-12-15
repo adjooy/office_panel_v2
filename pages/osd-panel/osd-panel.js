@@ -186,20 +186,12 @@ $('osd-state-filter').addEventListener('change',()=>{
   renderIssues();
 });
 /* Copying a reminder never writes to the tracker. */
-function groupMessage(hub,items,onlyNew=false){
-  const content=items.map((issue,index)=>{
-    const row=issue.data;
-    const lines=[
-      (index+1)+'. CID: '+issue.cid,
-      'Issue ID: '+issue.id,
-      'Category: '+(trim(row[9])||'—')+' / '+(trim(row[10])||'—'),
-      'Details: '+(trim(row[11])||'No details'),
-      'Ops Status: '+(trim(row[26])||'Pending')
-    ];
-    return lines.join('\n');
-  }).join('\n\n');
-  return '*'+hub+' — '+(onlyNew?'New/Unpicked ':'')+'OSD Issues ('+items.length+')*\n\n'+content+
-    '\n\nPlease check these issues and update the OSD sheet.';
+function issueText(x){
+  const detail=trim(x.data[11])||trim(x.data[10])||trim(x.data[9])||'—';
+  return 'CID: '+x.cid+'\nIssue: '+detail;
+}
+function hubText(list,i){
+  return list.filter(x=>x.newIssue&&x.hub===i).map(issueText).join('\n\n');
 }
 async function copyText(textValue,label){
   if(!textValue){
@@ -253,7 +245,7 @@ function setRoster(names){
     if(options.has(saved))owners.set(i,saved);
     else if(options.size===1)owners.set(i,[...options][0]);
   }
-  $('directory-state').textContent=names.size?names.size+' / 24 hubs with active outbound staff. Confirm the duty owner for shared hubs. Choices stay on this device.':'Directory unavailable. Reminders use hub labels only.';
+  $('directory-state').textContent=names.size?names.size+' / 24 hubs with active outbound staff. Confirm the duty owner for shared hubs. Choices stay on this device.':'Directory unavailable. Copying issues is still available.';
 }
 function showOwners(){
   const root=$('owner-list');root.replaceChildren();
@@ -287,29 +279,31 @@ function showScopes(){
   }
   showOwners();
 }
-function reminders(list){
-  const sections=[];
-  for(const [name,hubs] of Object.entries(clusters)){
-    const lines=[];
-    for(const hub of hubs){
-      const i=hubIndex(hub),items=list.filter(x=>x.hub===i&&x.newIssue);
-      if(!items.length)continue;
-      lines.push(hub+' · '+(owners.get(i)?'@'+owners.get(i):'Hub In-charge')+' ('+items.length+')',
-        ...items.map(x=>'• '+x.id+' | CID: '+x.cid+(lower(x.data[26])==='in progress'?' (In progress)':'')));
-    }
-    if(lines.length)sections.push('*'+name+' Cluster*\n'+lines.join('\n'));
-  }
-  return sections.length?'*OSD | Layer 1 response pending*\n\n'+sections.join('\n\n')+'\n\nঅনুগ্রহ করে নিজ নিজ হাবের ID চেক করে OSD শিটে Layer 1 Response আপডেট দিন।':'';
-}
 function refreshCopyButtons(list){
-  draft=lastCheck?reminders(list):'';
-  $('draft-body').textContent=draft||'No visible unpicked issues.';
-  $('osd-copy-other-hubs').disabled=!draft;
-  $('osd-copy-selected-hub').disabled=!draft||$('osd-hub-filter').value==='all';
+  const all=$('osd-hub-filter').value==='all';
+  const hub=$('osd-hub-filter').value;
+  const root=$('hub-copy-list');
+  root.replaceChildren();
+  const selected=$('osd-copy-selected-hub');
+  selected.hidden=all;
+  draft=lastCheck&&!all?hubText(list,hubIndex(hub)):'';
+  selected.disabled=!draft;
+  selected.textContent='Copy CID + Issue · '+hub;
+  selected.onclick=()=>void copyText(draft,hub);
+  $('draft-body').textContent=all?'Select a hub to see its message.':draft||'No visible unpicked issues.';
+  if(lastCheck&&all){
+    HUBS.forEach((name,i)=>{
+      if(!inScope(i))return;
+      const content=hubText(list,i);
+      if(!content)return;
+      const button=node('button','Copy · '+name,'btn btn-light');
+      button.type='button';
+      button.onclick=()=>void copyText(content,name);
+      root.append(button);
+    });
+  }
   notify('osd-copy-status','');
 }
-for(const id of ['osd-copy-other-hubs','osd-copy-selected-hub'])
-  $(id).onclick=()=>void copyText(draft,'OSD reminders');
 function renderSummary(){
   showScopes();
   const out=$('osd-summary');out.replaceChildren();
@@ -379,13 +373,13 @@ function renderIssues(){
     card.append(details,node('div',r[11]||'No issue details provided.','osd-issue-description'),
       node('p','Layer 1 Response: '+(r[16]||'Not answered yet'),'osd-issue-feedback'));
     if(ours)card.append(issueEditor(x));
-    else{
+    {
       const actions=node('div','','osd-issue-actions');
-      const copy=node('button','Copy Issue Message','btn btn-light');
+      const copy=node('button','Copy CID + Issue','btn btn-light');
       copy.type='button';
-      copy.addEventListener('click',()=>void copyText(x.newIssue?reminders([x]):groupMessage(HUBS[x.hub],[x]),x.cid+' issue'));
+      copy.addEventListener('click',()=>void copyText(issueText(x),x.cid+' issue'));
       const buttons=node('div','','osd-row-buttons');
-      if(x.newIssue&&WRITABLE.includes(HUBS[x.hub])){
+      if(!ours&&x.newIssue&&WRITABLE.includes(HUBS[x.hub])){
         const pick=node('button','Pick / In Progress','btn btn-primary osd-pick-other');
         pick.type='button';pick.disabled=busy||!connected();
         pick.addEventListener('click',()=>void pickOtherIssue(x));

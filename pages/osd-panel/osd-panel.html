@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261215-division-1"></script>
+<script defer src="osd-panel.js?v=20261215-hub-copy-2"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -59,7 +59,7 @@
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div>
     <div id="division-scopes" aria-label="Filter by cluster"></div>
-    <details id="division-owners"><summary>Hub in-charges · choose who to tag</summary>
+    <details id="division-owners"><summary>Hub in-charges · reference only</summary>
     <p id="directory-state" role="status">Check Now loads active outbound in-charges. Choose a person when more than one is listed.</p><div id="owner-list"></div></details>
     <div id="osd-summary" class="osd-summary">
       <div class="osd-empty">Connect Google Sheet, then click Check Now.</div>
@@ -92,12 +92,12 @@
         <label class="osd-search-label">Search Issue ID / CID / Details<input id="osd-search" type="search" placeholder="Issue ID, CID, merchant…"></label>
       </div>
       <div class="osd-copy-bar">
-        <button id="osd-copy-other-hubs" type="button" class="btn btn-light" disabled>Copy displayed reminders</button>
-        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy selected hub</button>
+        <div id="hub-copy-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID + Issue</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">Reminders include only visible open issues with a blank Layer 1 response. A hub label replaces any unconfirmed name. Select the actual @mention in your group before sending.</p>
-      <details id="division-preview"><summary>Preview group message</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+      <p class="osd-explanation">Copy new / unpicked issues separately for each hub. Only CID and Issue Details are copied. Select a hub to preview.</p>
+      <details id="division-preview"><summary>Preview selected hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>
