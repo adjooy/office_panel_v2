@@ -46,6 +46,7 @@ let csvImportSequence=0;
 const connected=()=>auth.valid();
 function controls(){
   $('osd-copy-division').disabled=busy||!lastCheck;
+  $('osd-copy-scope').disabled=busy||!lastCheck||!draft;
   $('osd-connect').disabled=busy||auth.pending;
   $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
   $('osd-check').disabled=busy||auth.pending||!connected();
@@ -191,8 +192,19 @@ function issueText(x){
   const detail=trim(x.data[11])||trim(x.data[10])||trim(x.data[9])||'—';
   return 'CID: '+x.cid+'\nIssue: '+detail;
 }
-function hubText(list,i){
-  return list.filter(x=>x.newIssue&&x.hub===i).map(issueText).join('\n\n');
+function scopedText(list,hub){
+  if(hub!=='all')return list.filter(x=>x.hub===hubIndex(hub)).map(issueText).join('\n\n');
+  const blocks=[];
+  for(const [name,hubs] of Object.entries(clusters)){
+    if(scope!=='Division'&&scope!==name)continue;
+    const parts=[];
+    for(const h of hubs){
+      const i=hubIndex(h),items=list.filter(x=>x.hub===i);
+      if(items.length)parts.push('*'+h+'*\n'+items.map(issueText).join('\n\n'));
+    }
+    if(parts.length)blocks.push('*'+name+' Cluster*\n\n'+parts.join('\n\n'));
+  }
+  return blocks.join('\n\n');
 }
 async function copyText(textValue,label,statusId='osd-copy-status'){
   if(!textValue){
@@ -281,21 +293,28 @@ function showScopes(){
   showOwners();
 }
 function refreshCopyButtons(list){
-  const all=$('osd-hub-filter').value==='all';
-  const hub=$('osd-hub-filter').value;
-  const root=$('hub-copy-list');
-  root.replaceChildren();
-  const selected=$('osd-copy-selected-hub');
-  selected.hidden=all;
-  draft=lastCheck&&!all?hubText(list,hubIndex(hub)):'';
-  selected.disabled=!draft;
+  const hub=$('osd-hub-filter').value,all=hub==='all';
+  const area=all?(scope==='Division'?'Sylhet Division':scope+' Cluster'):hub;
+  const filter=$('osd-state-filter');
+  const label=filter.selectedOptions[0].textContent.trim()+(trim($('osd-search').value)?' · Search results':'');
+  draft=lastCheck?scopedText(list,hub):'';
+  $('osd-export-scope').textContent='Copying · '+area+' · '+label+' · '+(lastCheck?list.length+' issues':'Check Now to load');
+  $('osd-division-report').hidden=!lastCheck;
+  if(lastCheck)drawDivision($('osd-division-image'),list,hub,label,$('osd-last-check').textContent);
+  $('osd-copy-division').title=area+' · '+label;
+  const universal=$('osd-copy-scope'),selected=$('osd-copy-selected-hub');
+  universal.disabled=busy||!draft;
+  universal.title=area+' · '+label;
+  universal.onclick=()=>{if(!busy&&draft)void copyText(draft,area,'osd-division-feedback')};
+  selected.hidden=all;selected.disabled=all||!draft;
   selected.textContent='Copy CID + Issue · '+hub;
   selected.onclick=()=>void copyText(draft,hub);
-  $('draft-body').textContent=all?'Select a hub to see its message.':draft||'No visible unpicked issues.';
+  $('draft-body').textContent=draft||'No matching issues.';
+  const root=$('hub-copy-list');root.replaceChildren();
   if(lastCheck&&all){
     HUBS.forEach((name,i)=>{
       if(!inScope(i))return;
-      const content=hubText(list,i);
+      const content=scopedText(list,name);
       if(!content)return;
       const button=node('button','Copy · '+name,'btn btn-light');
       button.type='button';
@@ -303,17 +322,21 @@ function refreshCopyButtons(list){
       root.append(button);
     });
   }
-  notify('osd-copy-status','');
+  notify('osd-copy-status','');notify('osd-division-feedback','');
 }
-function drawDivision(canvas,rows,mode,label,stamp){
+function drawDivision(canvas,rows,hub,label,stamp){
   const counts=HUBS.map(()=>0);
-  for(const row of rows)if(matchesIssueStatus(row,mode))counts[row.hub]++;
+  for(const row of rows)counts[row.hub]++;
   const total=counts.reduce((a,b)=>a+b,0);
   const groups=Object.entries(clusters).map(([name,hubs])=>{
     const values=hubs.map(h=>counts[HUBS.indexOf(h)]);
     return {name,hubs,values,total:values.reduce((a,b)=>a+b,0)};
   });
-  canvas.width=2400;canvas.height=2512;
+  const single=hub!=='all',full=!single&&scope==='Division';
+  const cluster=single?clusterOf(hubIndex(hub)):scope;
+  const names=single?[hub]:clusters[cluster];
+  const height=full?1256:286+names.length*70;
+  canvas.width=2400;canvas.height=height*2;
   const ctx=canvas.getContext('2d');
   ctx.scale(2,2);
   const ink='#112e43',teal='#006d68',muted='#496476',white='#ffffff';
@@ -328,12 +351,26 @@ function drawDivision(canvas,rows,mode,label,stamp){
     ctx.textAlign=right?'right':'left';ctx.textBaseline='middle';
     ctx.fillText(String(v),x,y,width);
   }
-  rect(0,0,1200,1256,'#eaf1f5');
+  rect(0,0,1200,height,'#eaf1f5');
   rect(0,0,1200,164,ink);
   rect(36,35,8,90,'#f9c348',4);
   txt('SYLHET DIVISION    /    OSD',66,49,24,'#91e3d9',true);
   txt(label,64,105,44,white,true,false,740);
   txt(total,1158,68,64,'#ffcf62',true,true,320);
+  if(!full){
+    txt(single?'issues at this hub':'issues across '+names.length+' hubs',1158,123,23,white,false,true,370);
+    rect(32,188,1136,70*names.length,white,14);
+    names.forEach((name,i)=>{
+      const y=188+i*70;
+      if(i%2)rect(40,y,1120,70,'#f1f6f9',8);
+      txt(name,62,y+35,30,ink,true,false,920);
+      txt(counts[hubIndex(name)],1136,y+35,32,teal,true,true,140);
+    });
+    txt(stamp+' (Dhaka)',34,height-45,22,muted,false,false,730);
+    txt(cluster+' Cluster',1166,height-45,24,teal,true,true,390);
+    canvas.setAttribute('aria-label',(single?hub:cluster)+' · '+label+' · '+total+' issues');
+    return;
+  }
   txt('issues across '+counts.filter(Boolean).length+' of '+HUBS.length+' hubs',1158,123,23,white,false,true,370);
   function card(x,y,title,value,items,summary=false){
     const head=summary?teal:ink,h=items.length===6||summary?368:items.length===5?320:272;
@@ -386,9 +423,6 @@ function renderSummary(){
     ({new:'New / Unpicked',all:'All Issues',pending:'Pending',in_progress:'In Progress',
       completed:'Completed',not_possible:'Not Possible',critical_issue:'Critical Issue',
       active:'Not Completed / Open'})[mode]||mode;
-  $('osd-division-report').hidden=!lastCheck;
-  if(lastCheck)drawDivision($('osd-division-image'),issues,mode,label,$('osd-last-check').textContent);
-  $('osd-copy-division').title='All 24 hubs · '+label+' · ignores hub and search filters';
   notify('osd-division-feedback','');
   $('osd-overview-status').textContent='Showing '+label+' · '+scope+' · hub totals before search';
   for(const [i,hub] of HUBS.entries()){

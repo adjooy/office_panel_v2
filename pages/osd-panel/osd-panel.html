@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261215-image-4"></script>
+<script defer src="osd-panel.js?v=20261215-scope-5"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -59,9 +59,11 @@
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" id="osd-copy-division" class="btn btn-primary" disabled>Copy Overview Image</button>
+        <button type="button" id="osd-copy-scope" class="btn btn-primary" disabled>Copy CID + Issue</button>
         <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div></div>
+    <p id="osd-export-scope" style="font-weight:600;margin:10px 0">Both buttons use the selected division, cluster or hub and current filters.</p>
     <div id="osd-division-feedback" class="osd-copy-status" role="status" aria-live="polite"></div>
-    <details id="osd-division-report" hidden style="margin:10px 0"><summary style="cursor:pointer">Preview image · all 24 hubs</summary><button type="button" class="btn btn-light" id="osd-download-division" style="margin:12px 0">Download PNG</button><canvas id="osd-division-image" role="img" style="display:block;width:100%;max-width:900px;height:auto;border-radius:12px"></canvas></details>
+    <details id="osd-division-report" hidden style="margin:10px 0"><summary style="cursor:pointer">Preview selected overview image</summary><button type="button" class="btn btn-light" id="osd-download-division" style="margin:12px 0">Download PNG</button><canvas id="osd-division-image" role="img" style="display:block;width:100%;max-width:900px;height:auto;border-radius:12px"></canvas></details>
     <div id="division-scopes" aria-label="Filter by cluster"></div>
     <details id="division-owners"><summary>Hub in-charges · reference only</summary>
     <p id="directory-state" role="status">Check Now loads active outbound in-charges. Choose a person when more than one is listed.</p><div id="owner-list"></div></details>
@@ -100,8 +102,8 @@
         <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID + Issue</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">Copy new / unpicked issues separately for each hub. Only CID and Issue Details are copied. Select a hub to preview.</p>
-      <details id="division-preview"><summary>Preview selected hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+      <p class="osd-explanation">Both copy options follow the selected area, issue status and search. Select Division to reset the area.</p>
+      <details id="division-preview"><summary>Preview CID + Issue</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>
