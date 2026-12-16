@@ -200,6 +200,12 @@ function scopedText(list,hub){
   });
   return blocks.join('\n\n');
 }
+function hubIssueText(items){
+  return items.map(issue=>{
+    const detail=trim(issue.data[11])||trim(issue.data[10])||trim(issue.data[9])||'\u2014';
+    return 'CID: '+issue.cid+'\nIssue: '+detail;
+  }).join('\n\n');
+}
 // These are conservative batch sizes, not WhatsApp limits.
 function cidParts(text){
   const parts=[];
@@ -354,6 +360,12 @@ function refreshCopyButtons(list){
   selected.hidden=all;selected.disabled=all||!draft;
   selected.textContent='Copy CID · '+hub;
   selected.onclick=()=>void copyText(draft,hub);
+  const selectedIssue=$('osd-copy-selected-issue');
+  const selectedIssueText=lastCheck&&!all?hubIssueText(list):'';
+  selectedIssue.hidden=all;
+  selectedIssue.disabled=!selectedIssueText;
+  selectedIssue.textContent='Copy Issue \u00b7 '+hub;
+  selectedIssue.onclick=()=>void copyText(selectedIssueText,hub+' issues');
   $('draft-body').textContent=draft||'No matching issues.';
   const root=$('hub-copy-list');root.replaceChildren();
   if(lastCheck&&all){
@@ -364,7 +376,13 @@ function refreshCopyButtons(list){
       const button=node('button','Copy CID · '+name,'btn btn-light');
       button.type='button';
       button.onclick=()=>void copyText(content,name);
-      root.append(button);
+      const issueButton=node('button','Copy Issue \u00b7 '+name,'btn btn-light');
+      const issueContent=hubIssueText(list.filter(issue=>issue.hub===i));
+      issueButton.type='button';
+      issueButton.onclick=()=>void copyText(issueContent,name+' issues');
+      const group=node('div','','osd-hub-copy-actions');
+      group.append(button,issueButton);
+      root.append(group);
     });
   }
   notify('osd-copy-status','');notify('osd-division-feedback','');

@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261215-parts-7"></script>
+<script defer src="osd-panel.js?v=20261216-hub-issues"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -43,6 +43,7 @@
 #osd-summary{max-height:350px;overflow:auto}
 #cid-parts{padding:14px;background:#eff9f6;border:1px solid #b7ddd3;border-radius:14px;color:#143b53;margin:10px 0}
 #cid-parts[hidden]{display:none}
+.osd-hub-copy-actions{display:flex;flex-wrap:wrap;gap:6px}
 #cid-parts-head{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px}
 #cid-parts-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px}
 #cid-parts-list button{padding:12px;text-align:left;background:white;color:#123f58;cursor:pointer;border:1px solid #b3d6ce;border-radius:10px;font:inherit}
@@ -116,9 +117,10 @@
       <div class="osd-copy-bar">
         <div id="hub-copy-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
         <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID</button>
+        <button id="osd-copy-selected-issue" type="button" class="btn btn-light" hidden disabled>Copy Issue</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">CIDs are listed one per line, grouped by hub. Both copy options follow the selected area, issue status and search. Select Division to reset the area.</p>
+      <p class="osd-explanation">Copy CID lists IDs only. Copy Issue copies CID and issue details for one hub. Exports follow the selected area, issue status and search.</p>
       <details id="division-preview"><summary>Preview CIDs by hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
