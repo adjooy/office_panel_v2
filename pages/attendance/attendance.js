@@ -3,6 +3,7 @@
 
   const HUB = 'Moulvibazar-Barlekha';
   const TAB = 'Attendance';
+  const PAYROLL_SHEET_ID = '1M1FqMZdVZ8op-ai0ncn09iM0crWUWp7k3Hxs0sPhE9o';
   const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
   const SETTINGS = 'daAttendanceSettings';
   const STATUS = ['Present', 'Absent', 'Off Day', 'Off Day Duty', 'Holiday', 'Holiday Duty', 'Leave', 'Unpaid Days'];
@@ -84,10 +85,11 @@
     }
   });
 
-  async function request(path, body) {
+  async function request(path, body, sheetId = settings.sheetId) {
+    const label = sheetId === PAYROLL_SHEET_ID ? 'OSD Attendance sheet' : 'Assign Sheet';
     const token = auth.token();
     if (!token) throw Error('Google session expired. Reconnect Google.');
-    const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${settings.sheetId}${path}`, {
+    const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}${path}`, {
       method: body ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -99,8 +101,8 @@
     }
     const result = await response.json();
     if (!response.ok) {
-      if (response.status === 403) throw Error('Check that your Google account can access and edit this Assign Sheet.');
-      if (response.status === 404) throw Error('Assign Sheet could not be found. Check the link and Google account.');
+      if (response.status === 403) throw Error(`Check that your Google account can access and edit the ${label}.`);
+      if (response.status === 404) throw Error(`The ${label} could not be found. Check the link and Google account.`);
       throw Error(result.error?.message || 'Google Sheets request failed.');
     }
     return result;
@@ -131,6 +133,52 @@
       throw Error('The Attendance tab has duplicate rider IDs.');
     }
     return { dates, riders };
+  }
+
+  async function readPayrollRanges(ranges, valueRenderOption) {
+    const query = new URLSearchParams({ valueRenderOption, dateTimeRenderOption: 'SERIAL_NUMBER' });
+    for (const range of ranges) query.append('ranges', range);
+    const result = await request('/values:batchGet?' + query, undefined, PAYROLL_SHEET_ID);
+    return result.valueRanges.map(range => range.values || []);
+  }
+
+  async function payrollEdits(serial, edits) {
+    const result = await request('?fields=sheets(properties(title))', undefined, PAYROLL_SHEET_ID);
+    const tabs = result.sheets.map(sheet => sheet.properties.title)
+      .filter(title => title.startsWith('Attendance - ') && title.endsWith(' - ' + HUB))
+      .map(title => "'" + title.replaceAll("'", "''") + "'");
+    if (!tabs.length) throw Error('No Barlekha attendance tabs found in the OSD Attendance sheet.');
+    const headers = await readPayrollRanges(tabs.map(tab => tab + "!1:1"), "UNFORMATTED_VALUE");
+    const targets = tabs.flatMap((tab, index) => {
+      const header = headers[index][0] || [];
+      if (clean(header[1]) !== 'ID' || clean(header[2]) !== 'Name' || clean(header[5]) !== 'Location') {
+        throw Error('The OSD Attendance tab layout has changed.');
+      }
+      return header.flatMap((value, column) => column >= 15 && value === serial ? [{ tab, column: columnName(column) }] : []);
+    });
+    if (targets.length !== 1) {
+      throw Error(targets.length ? 'The OSD Attendance sheet has duplicate date columns.'
+        : 'The selected date is missing from the OSD Attendance sheet.');
+    }
+    const { tab, column } = targets[0];
+    const [[riders, codes], [statuses]] = await Promise.all([
+      readPayrollRanges([tab + "!B2:F", "'Salary Rules'!H2:H30"], "UNFORMATTED_VALUE"),
+      readPayrollRanges([tab + "!" + column + "2:" + column], "FORMULA")
+    ]);
+    const allowed = new Set(codes.map(row => clean(row[0])));
+    return edits.map(edit => {
+      const matches = riders.flatMap((row, index) => clean(row[0]).toUpperCase() === edit.id.toUpperCase()
+        && clean(row[4]) === HUB ? [index] : []);
+      if (matches.length !== 1) throw Error(edit.id + " needs a unique Barlekha row in the OSD Attendance sheet.");
+      if (!allowed.has(edit.status)) throw Error(edit.status + " is not an allowed OSD Attendance status.");
+      const index = matches[0];
+      const current = clean(statuses[index]?.[0]);
+      if (current.startsWith("=")) throw Error(edit.id + " has a formula in OSD Attendance. Review that cell before saving.");
+      if (current && current !== edit.original && current !== edit.status) {
+        throw Error(edit.id + " already has " + current + " in OSD Attendance. Review that entry before saving.");
+      }
+      return { range: tab + "!" + column + (index + 2), current, status: edit.status };
+    });
   }
 
   function pendingEdits() {
@@ -348,15 +396,30 @@
       if (current !== edit.original) throw Error(`${rider.name} was updated in the sheet. Refresh to review the latest status.`);
       data.push({ range: `${TAB}!${columnName(date.column)}${rider.number}`, values: [[edit.status]] });
     }
-    if (data.length) await request('/values:batchUpdate', { valueInputOption: 'RAW', data });
-    const verified = await readAttendance();
+    const payroll = await payrollEdits(serial, edits);
+    const payrollData = payroll.filter(entry => entry.current !== entry.status)
+      .map(({ range, status }) => ({ range, values: [[status]] }));
+    if (payrollData.length) {
+      await request('/values:batchUpdate', { valueInputOption: 'RAW', data: payrollData }, PAYROLL_SHEET_ID);
+      const results = await readPayrollRanges(payroll.map(entry => entry.range), 'UNFORMATTED_VALUE');
+      if (payroll.some((entry, index) => clean(results[index]?.[0]?.[0]) !== entry.status)) {
+        throw Error("OSD Attendance verification failed. Check that sheet and retry this save.");
+      }
+    }
+    let verified;
+    try {
+      if (data.length) await request('/values:batchUpdate', { valueInputOption: 'RAW', data });
+      verified = await readAttendance();
+    } catch (error) {
+      throw Error("OSD Attendance verified. Assign Sheet could not be confirmed. Retry this save. " + error.message);
+    }
     const savedDate = verified.dates.get(serial);
     if (!savedDate || edits.some(edit => !verified.riders.some(rider =>
       rider.id === edit.id && clean(rider.row[savedDate.column]) === edit.status))) {
-      throw Error('Could not verify all saved statuses. Refresh before retrying.');
+      throw Error('OSD Attendance verified. Assign Sheet statuses could not be confirmed. Retry this save.');
     }
     showSheet(verified);
-    feedback(data.length ? `Saved and verified ${data.length} attendance entries.` : 'Attendance was already up to date.');
+    feedback(`Verified ${edits.length} attendance entries in both sheets.`);
   }
 
   el('settings-form').addEventListener('submit', event => {
