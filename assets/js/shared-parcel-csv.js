@@ -33,8 +33,9 @@
   }
   function filename(name){return String(name||'parcels.csv').split(/[\\/]/).pop().slice(0,180)||'parcels.csv'}
   function headers(text){
-    // Read only the first CSV record; supports BOM and quoted header cells.
-    const s=String(text).replace(/^\uFEFF/,'');
+    // Skip leading empty physical lines before reading the first CSV record.
+    // Leave the original stored file untouched, including quoted/multiline data.
+    const s=String(text).replace(/^\uFEFF/,'').replace(/^(?:[ \t]*(?:\r\n|\n|\r))+/,'');
     let fields=[],value='',quoted=false,sep=',',first='';
     for(let i=0;i<s.length;i++){
       const ch=s[i];
@@ -43,7 +44,8 @@
       if(ch==='"'){if(quoted&&s[i+1]==='"'){first+=s[++i];}else quoted=!quoted;}
     }
     const candidates=[',',';','\t'];
-    sep=candidates.reduce((a,b)=>first.split(b).length>first.split(a).length?b:a);
+    const unquoted=first.replace(/"(?:[^"]|"")*"/g,'');
+    sep=candidates.reduce((a,b)=>unquoted.split(b).length>unquoted.split(a).length?b:a);
     quoted=false;value='';
     for(let i=0;i<first.length;i++){
       const c=first[i];

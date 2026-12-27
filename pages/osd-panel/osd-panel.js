@@ -733,8 +733,8 @@ const CSV_ALIASES={
     'seller','sellername','shopname','storename','store','sendername','merchantdetails']
 };
 function parseCsv(raw){
-  const source=String(raw).replace(/^\uFEFF/,'');
-  const heading=source.split(/\r?\n/,1)[0].replace(/"(?:[^"]|"")*"/g,'');
+  const source=String(raw).replace(/^\uFEFF/,'').replace(/^(?:[ \t]*(?:\r\n|\n|\r))+/,'');
+  const heading=source.split(/\r\n|\r|\n/,1)[0].replace(/"(?:[^"]|"")*"/g,'');
   const delim=[',',';','\t'].reduce((a,b)=>heading.split(b).length>heading.split(a).length?b:a);
   let all=[],row=[],value='',quoted=false,finished=false;
   function finishField(){row.push(value);value='';finished=false}
