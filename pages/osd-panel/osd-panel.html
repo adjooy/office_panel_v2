@@ -64,6 +64,35 @@
     </div>
   </header>
 
+  <section class="card osd-section" aria-label="Issue filters and copy tools">
+    <div class="osd-section-head">
+      <div><h2>Issue filters</h2></div>
+      <span class="osd-count" id="osd-results-count">0 issues</span>
+    </div>
+      <div class="osd-filters">
+        <label>Hub<select id="osd-hub-filter"><option value="all">All hubs in scope</option></select></label>
+        <label>Issue Status (Ops Status)<select id="osd-state-filter">
+          <option value="new" selected>New / Unpicked</option>
+          <option value="all">All Issues</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="not_possible">Not Possible</option>
+          <option value="critical_issue">Critical Issue</option>
+          <option value="active">Not Completed / Open</option>
+        </select></label>
+        <label class="osd-search-label">Search Issue ID / CID / Details<input id="osd-search" type="search" placeholder="Issue ID, CID, merchant…"></label>
+      </div>
+      <div class="osd-copy-bar">
+        <div id="hub-copy-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID</button>
+        <button id="osd-copy-selected-issue" type="button" class="btn btn-light" hidden disabled>Copy Issue</button>
+        <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
+      </div>
+      <p class="osd-explanation">Copy CID lists IDs only. Copy Issue copies the hub name, CID and issue details for one hub. Exports follow the selected area, issue status and search.</p>
+      <details id="division-preview"><summary>Preview CIDs by hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+  </section>
+
   <section class="osd-summary-area">
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
@@ -99,30 +128,7 @@
     <div class="card osd-section">
       <div class="osd-section-head"><div><h2>Active Issues</h2>
         <p>Pick is available for all 24 division hubs. Manual issue updates remain available for Barlekha.</p></div>
-        <span class="osd-count" id="osd-results-count">0 issues</span>
       </div>
-      <div class="osd-filters">
-        <label>Hub<select id="osd-hub-filter"><option value="all">All hubs in scope</option></select></label>
-        <label>Issue Status (Ops Status)<select id="osd-state-filter">
-          <option value="new" selected>New / Unpicked</option>
-          <option value="all">All Issues</option>
-          <option value="pending">Pending</option>
-          <option value="in_progress">In Progress</option>
-          <option value="completed">Completed</option>
-          <option value="not_possible">Not Possible</option>
-          <option value="critical_issue">Critical Issue</option>
-          <option value="active">Not Completed / Open</option>
-        </select></label>
-        <label class="osd-search-label">Search Issue ID / CID / Details<input id="osd-search" type="search" placeholder="Issue ID, CID, merchant…"></label>
-      </div>
-      <div class="osd-copy-bar">
-        <div id="hub-copy-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
-        <button id="osd-copy-selected-hub" type="button" class="btn btn-light" disabled>Copy CID</button>
-        <button id="osd-copy-selected-issue" type="button" class="btn btn-light" hidden disabled>Copy Issue</button>
-        <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
-      </div>
-      <p class="osd-explanation">Copy CID lists IDs only. Copy Issue copies the hub name, CID and issue details for one hub. Exports follow the selected area, issue status and search.</p>
-      <details id="division-preview"><summary>Preview CIDs by hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>
   </section>
