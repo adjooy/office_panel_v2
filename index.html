@@ -111,7 +111,7 @@
         <p>Parcel operations</p>
         <button type="button" class="dash-tool" data-open="pages/parcel-panel/parcel-panel.html">
           <span class="tool-icon" aria-hidden="true">▦</span>
-          <span class="tool-label">Parcel Panel</span>
+          <span class="tool-label">Assign Sheet</span>
         </button>
         <button type="button" class="dash-tool" data-open="pages/cid-extractor/cid-extractor.html">
           <span class="tool-icon" aria-hidden="true">⌕</span>
@@ -243,14 +243,14 @@
             <section class="workspace-card workspace-snapshot" aria-labelledby="csvHeading">
               <h2 id="csvHeading">Shared parcel CSV</h2>
               <strong id="sharedCsvTitle">No shared CSV uploaded</strong>
-              <div class="workspace-account" id="sharedCsvInfo">Available in Parcel Panel, OSD and Backlogs.</div>
+              <div class="workspace-account" id="sharedCsvInfo">Available in Assign Sheet, OSD and Backlogs.</div>
               <label class="shared-csv-upload" for="sharedCsvUpload">Upload or replace CSV</label>
               <input id="sharedCsvUpload" type="file" accept=".csv,text/csv" aria-label="Upload shared parcel CSV">
               <div class="workspace-account" id="sharedCsvStatus" role="status">Stored in this browser.</div>
               <hr class="shared-csv-divider">
               <h3>Last parcel summary</h3>
               <strong id="snapshotTitle">No CSV imported yet</strong>
-              <div class="workspace-account" id="snapshotTime">Import a CSV in Parcel Panel to see a summary here.</div>
+              <div class="workspace-account" id="snapshotTime">Import a CSV in Assign Sheet to see a summary here.</div>
               <div class="snapshot-metrics" id="snapshotMetrics" hidden>
                 <div>Total <strong id="snapshotTotal">0</strong></div>
                 <div>Delivered <strong id="snapshotDelivered">0</strong></div>
@@ -292,7 +292,7 @@ function renderParcelSnapshot() {
   get('snapshotClear').hidden = !valid;
   if (!valid) {
     get('snapshotTitle').textContent = 'Summary not calculated yet';
-    get('snapshotTime').textContent = 'Open Parcel Panel to calculate the summary from the saved CSV.';
+    get('snapshotTime').textContent = 'Open Assign Sheet to calculate the summary from the saved CSV.';
     get('snapshotOther').textContent = '';
     return;
   }
@@ -337,7 +337,7 @@ async function refreshSharedCsvCard() {
     const record=await window.ADSharedParcelCSV.get();
     if(!record){
       title.textContent='No shared CSV uploaded';
-      info.textContent='Upload once to use it in Parcel Panel, OSD and Backlogs.';
+      info.textContent='Upload once to use it in Assign Sheet, OSD and Backlogs.';
       return;
     }
     title.textContent=record.name;
@@ -345,7 +345,7 @@ async function refreshSharedCsvCard() {
     const when=Number.isNaN(date.getTime())?'Previously saved':
       date.toLocaleString('en-GB',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'});
     info.textContent='Saved '+when+' · '+Math.round(record.bytes/1024).toLocaleString('en-US')+
-      ' KB · Available in Parcel Panel, OSD and Backlogs on this browser.';
+      ' KB · Available in Assign Sheet, OSD and Backlogs on this browser.';
   }catch(error){
     title.textContent='Shared CSV could not be read';
     info.textContent='Browser storage permission or capacity may be unavailable.';
@@ -361,7 +361,7 @@ document.getElementById('sharedCsvUpload').addEventListener('change',async event
     await window.ADSharedParcelCSV.put(file);
     try{localStorage.removeItem('opsLatestParcelSnapshot');}catch{}
     renderParcelSnapshot();
-    status.textContent=file.name+' saved for Parcel Panel, OSD and Backlogs.';
+    status.textContent=file.name+' saved for Assign Sheet, OSD and Backlogs.';
     await refreshSharedCsvCard();
   }catch(error){
     status.textContent='CSV was not replaced: '+error.message;
@@ -1503,13 +1503,13 @@ function initPanel() {
             target.searchParams.set('v', '20261126-km-edit-scroll-1');
           }
           if (page === 'pages/parcel-panel/parcel-panel.html') {
-            target.searchParams.set('v', '20261203-shared-csv-1');
+            target.searchParams.set('v', '20261227-assign-sheet');
           }
           if (page === 'pages/return-hold-verification/return-hold-verification.html') {
             target.searchParams.set('v', '20261203-shared-csv-1');
           }
           if (page === 'pages/osd-panel/osd-panel.html') {
-            target.searchParams.set('v', '20261216-hub-issues');
+            target.searchParams.set('v', '20261227-division-pick');
           }
           target.searchParams.set('theme', '20261210');
           return target.href;

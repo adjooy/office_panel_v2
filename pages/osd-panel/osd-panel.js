@@ -1,11 +1,11 @@
 /* OSD Division - Sylhet · safe browser-only Google Sheets client.
-   Picks issues and submits complaints for all six hubs. Barlekha also has manual issue updates. */
+   Picks issues for all 24 division hubs. Complaints remain available for the original six hubs; Barlekha has manual issue updates. */
 const SHEET_ID='1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4';
 const OWN='Moulvibazar-Barlekha';
 const HUBS=[OWN,'Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
-const WRITABLE=HUBS.slice();
+const COMPLAINT_HUBS=HUBS.slice();
 const clusters={
-  Moulvibazar:WRITABLE,
+  Moulvibazar:COMPLAINT_HUBS,
   Sylhet:['Beanibazar','Gowainghat','Jaintiapur','Kanaighat','Sadar'].map(h=>'Sylhet-'+h),
   Surma:['Bishwanath','Dakshin Surma','Fenchuganj','Golapganj','Osmaninagar'].map(h=>'Sylhet-'+h),
   Habiganj:['Chunarughat','Madhabpur','Nabiganj','Sadar'].map(h=>'Habiganj-'+h),
@@ -27,6 +27,7 @@ const key=v=>lower(v).replace(/[^a-z0-9]/g,'');
 const cidKey=v=>trim(v).toUpperCase();
 const hubKey=v=>lower(v).replace(/^maulvibazar/,'moulvibazar').replace(/\s+/g,'');
 const hubIndex=v=>HUBS.findIndex(h=>hubKey(h)===hubKey(v));
+const canPick=issue=>Number.isInteger(issue.hub)&&issue.hub>=0&&issue.hub<HUBS.length;
 const node=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n};
 const notify=(id,value='',tone='')=>{const n=$(id);n.textContent=value;n.dataset.tone=tone};
 const settings=(()=>{try{return JSON.parse(localStorage.getItem('osdPanelSettings:v1')||'{}')||{}}catch{return {}}})();
@@ -180,7 +181,7 @@ for(const [tab,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-compl
 }
 for(const hub of HUBS){
   $('osd-hub-filter').add(new Option(hub,hub));
-  if(WRITABLE.includes(hub))$('osd-own-hub').add(new Option(hub,hub,hub===OWN,hub===OWN));
+  if(COMPLAINT_HUBS.includes(hub))$('osd-own-hub').add(new Option(hub,hub,hub===OWN,hub===OWN));
 }
 for(const id of ['osd-hub-filter','osd-search'])
   $(id).addEventListener(id==='osd-search'?'input':'change',renderIssues);
@@ -203,7 +204,7 @@ function scopedText(list,hub){
 function hubIssueText(items){
   return items.map(issue=>{
     const detail=trim(issue.data[11])||trim(issue.data[10])||trim(issue.data[9])||'\u2014';
-    return 'CID: '+issue.cid+'\nIssue: '+detail;
+    return 'Hub: '+HUBS[issue.hub]+'\nCID: '+issue.cid+'\nIssue: '+detail;
   }).join('\n\n');
 }
 // These are conservative batch sizes, not WhatsApp limits.
@@ -554,7 +555,7 @@ function renderIssues(){
       copy.type='button';
       copy.addEventListener('click',()=>void copyText(x.cid,'CID'));
       const buttons=node('div','','osd-row-buttons');
-      if(!ours&&x.newIssue&&WRITABLE.includes(HUBS[x.hub])){
+      if(!ours&&x.newIssue&&canPick(x)){
         const pick=node('button','Pick / In Progress','btn btn-primary osd-pick-other');
         pick.type='button';pick.disabled=busy||!connected();
         pick.addEventListener('click',()=>void pickOtherIssue(x));
@@ -574,7 +575,10 @@ async function readActiveIssue(issue){
   return latest;
 }
 async function writeActiveIssue(issue,changes){
-  if(!WRITABLE.includes(HUBS[issue.hub]))throw Error("Read-only hub");
+  if(!canPick(issue))throw Error("Unknown hub");
+  // Non-Barlekha hubs may only use the existing Pick action, not manual response edits.
+  if(HUBS[issue.hub]!==OWN&&(Object.keys(changes).length!==2||changes[16]!=='Hub Informed'||changes[26]!=='In progress'))
+    throw Error("Only Pick is available for this hub");
   await api(':batchUpdate',{requests:Object.entries(changes).map(([column,value])=>({
     updateCells:{
       start:{sheetId:ACTIVE_ID,rowIndex:issue.row-1,columnIndex:Number(column)},
@@ -587,7 +591,7 @@ async function writeActiveIssue(issue,changes){
   renderSummary();renderIssues();
 }
 async function pickOtherIssue(issue){
-  if(!WRITABLE.includes(HUBS[issue.hub])||busy||!connected()||!issue.newIssue)return;
+  if(!canPick(issue)||busy||!connected()||!issue.newIssue)return;
   busy=true;controls();
   try{
     const latest=await readActiveIssue(issue);
@@ -890,7 +894,7 @@ async function submitComplaint(event){
   if(!(categoryMap.get(category)||[]).includes(sub)||!feedback){
     notify('osd-complaint-feedback','Select a valid Category, Sub Category and write HUB Feedback.','error');return;
   }
-  if(!WRITABLE.includes(hub)){
+  if(!COMPLAINT_HUBS.includes(hub)){
     notify('osd-complaint-feedback','Select a valid hub.','error');return;
   }
   busy=true;controls();notify('osd-complaint-feedback','Finding the next available complaint row…');

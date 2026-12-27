@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261216-hub-issues"></script>
+<script defer src="osd-panel.js?v=20261227-division-pick"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -97,7 +97,7 @@
   <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
     <div class="card osd-section">
       <div class="osd-section-head"><div><h2>Active Issues</h2>
-        <p>Division monitoring is read-only outside Moulvibazar. Pick and complaint tools remain available for the original six hubs.</p></div>
+        <p>Pick is available for all 24 division hubs. Manual issue updates remain available for Barlekha.</p></div>
         <span class="osd-count" id="osd-results-count">0 issues</span>
       </div>
       <div class="osd-filters">
@@ -120,7 +120,7 @@
         <button id="osd-copy-selected-issue" type="button" class="btn btn-light" hidden disabled>Copy Issue</button>
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
-      <p class="osd-explanation">Copy CID lists IDs only. Copy Issue copies CID and issue details for one hub. Exports follow the selected area, issue status and search.</p>
+      <p class="osd-explanation">Copy CID lists IDs only. Copy Issue copies the hub name, CID and issue details for one hub. Exports follow the selected area, issue status and search.</p>
       <details id="division-preview"><summary>Preview CIDs by hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div id="osd-issues" class="osd-issues"><p class="osd-empty">Click Check Now to load issues.</p></div>
     </div>

@@ -463,7 +463,7 @@ function escapeHTML(value) {
 }
 
 
-/* RENDER PARCEL PANEL */
+/* RENDER ASSIGN SHEET */
 
 function render() {
   const groups = groupByDA();
@@ -1004,6 +1004,6 @@ window.addEventListener('DOMContentLoaded',async()=>{
     handleFile(saved.file,true,saved.record.importedAt);
     fname.textContent=saved.record.name+' · Loaded from Dashboard';
   }catch(error){
-    console.warn('Shared CSV unavailable in Parcel Panel:',error.message);
+    console.warn('Shared CSV unavailable in Assign Sheet:',error.message);
   }
 });
