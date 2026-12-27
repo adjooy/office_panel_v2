@@ -55,7 +55,6 @@ function controls(){
   $('osd-copy-division').disabled=busy||!lastCheck;
   $('osd-copy-scope').disabled=busy||!lastCheck||!draft;
   $('osd-copy-all-issues').disabled=busy||!lastCheck||!issueDraft;
-  $('cid-parts').inert=busy;
   $('osd-connect').disabled=busy||auth.pending||!configured();
   $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
   $('osd-check').disabled=busy||auth.pending||!connected()||!structureReady;
@@ -168,15 +167,15 @@ function parseActive(rows){
     .filter(x=>x.hub!==-1&&x.id&&x.cid);
 }
 function positionIssueList(){
-  const monitor=$('osd-panel-monitor'),overview=$('osd-overview');
-  const single=$('osd-hub-filter').value!=='all';
-  if(single&&monitor.nextElementSibling!==overview)overview.before(monitor);
-  if(!single&&overview.nextElementSibling!==monitor)overview.after(monitor);
+  const monitor=$('osd-panel-monitor'),overview=$('osd-overview'),hubs=$('osd-overview-hubs');
+  const anchor=$('osd-hub-filter').value!=='all'?overview:hubs;
+  if(anchor.nextElementSibling!==monitor)anchor.after(monitor);
 }
 function tabsSelect(name){
   const complaint=name==='complaint';
   $('osd-filter-tools').hidden=complaint;
   $('osd-overview').hidden=complaint;
+  $('osd-overview-hubs').hidden=complaint;
   $('osd-panel-monitor').hidden=complaint;$('osd-panel-complaint').hidden=!complaint;
   if(!complaint)positionIssueList();
   for(const [value,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-complaint']]){
@@ -226,55 +225,6 @@ function scopedIssueText(list,hub){
     if(!inScope(i)||(hub!=='all'&&i!==hubIndex(hub)))return '';
     return hubIssueText(list.filter(issue=>issue.hub===i));
   }).filter(Boolean).join('\n\n');
-}
-// These are conservative batch sizes, not WhatsApp limits.
-function cidParts(text){
-  const parts=[];
-  let part=null,heading='';
-  for(const line of text.split('\n')){
-    if(!line)continue;
-    if(line.startsWith('*')&&line.endsWith('*')){heading=line;continue}
-    const prefix=part&&part.heading===heading?'':heading+'\n';
-    if(!part||part.count>=50||part.text.length+2+prefix.length+line.length>1000){
-      part={text:'',heading:'',count:0,last:''};parts.push(part);
-    }
-    if(part.heading!==heading){
-      part.text+=(part.text?'\n\n':'')+heading;
-      part.heading=heading;
-    }
-    part.text+=(part.text?'\n':'')+line;
-    part.count++;part.last=line;
-  }
-  return parts;
-}
-function renderCidParts(text,area){
-  const box=$('cid-parts'),root=$('cid-parts-list'),parts=cidParts(text);
-  box.hidden=!parts.length;root.replaceChildren();
-  notify('cid-parts-feedback','');
-  if(!parts.length)return;
-  const count=parts.reduce((n,p)=>n+p.count,0);
-  $('cid-parts-title').textContent='WhatsApp · '+area+' · '+count+' CIDs · '+parts.length+' part'+(parts.length===1?'':'s');
-  $('cid-txt').onclick=()=>{
-    if(busy)return;
-    const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-    const link=document.createElement('a');link.href=url;
-    link.download='OSD-'+area.replace(/[^a-z0-9]+/gi,'-')+'-'+count+'-CIDs.txt';
-    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  };
-  parts.forEach((part,i)=>{
-    const button=node('button'),label='Copy '+(i+1)+'/'+parts.length+' · '+part.count+' CIDs';
-    const title=node('strong',label);
-    button.type='button';button.append(title,node('small','Last CID · '+part.last));
-    button.onclick=async()=>{
-      if(busy)return;
-      button.disabled=true;
-      try{
-        const ok=await copyText(part.text,'Part '+(i+1)+'/'+parts.length,'cid-parts-feedback');
-        if(ok){button.dataset.done='true';title.textContent='✓ '+label}
-      }finally{button.disabled=false}
-    };
-    root.append(button);
-  });
 }
 async function copyText(textValue,label,statusId='osd-copy-status'){
   if(!textValue){
@@ -371,7 +321,6 @@ function refreshCopyButtons(list){
   const label=filter.selectedOptions[0].textContent.trim()+(trim($('osd-search').value)?' · Search results':'');
   draft=lastCheck?scopedText(list,hub):'';
   issueDraft=lastCheck?scopedIssueText(list,hub):'';
-  renderCidParts(draft,area);
   $('osd-export-scope').textContent='Copying · '+area+' · '+label+' · '+(lastCheck?list.length+' issues':'Check Now to load');
   $('osd-division-report').hidden=!lastCheck;
   if(lastCheck)drawDivision($('osd-division-image'),list,hub,label,$('osd-last-check').textContent);
