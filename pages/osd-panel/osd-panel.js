@@ -164,9 +164,18 @@ function parseActive(rows){
   return rows.slice(1).map((r,i)=>({row:i+2,data:r,hub:hubIndex(r[7]),id:trim(r[0]),cid:cidKey(r[3]),newIssue:unpicked(r),closed:closed(r)}))
     .filter(x=>x.hub!==-1&&x.id&&x.cid);
 }
+function positionIssueList(){
+  const monitor=$('osd-panel-monitor'),overview=$('osd-overview');
+  const single=$('osd-hub-filter').value!=='all';
+  if(single&&monitor.nextElementSibling!==overview)overview.before(monitor);
+  if(!single&&overview.nextElementSibling!==monitor)overview.after(monitor);
+}
 function tabsSelect(name){
   const complaint=name==='complaint';
+  $('osd-filter-tools').hidden=complaint;
+  $('osd-overview').hidden=complaint;
   $('osd-panel-monitor').hidden=complaint;$('osd-panel-complaint').hidden=!complaint;
+  if(!complaint)positionIssueList();
   for(const [value,id] of [['monitor','osd-tab-monitor'],['complaint','osd-tab-complaint']]){
     const n=$(id),active=value===name;
     n.setAttribute('aria-selected',String(active));n.classList.toggle('is-active',active);n.tabIndex=active?0:-1;
@@ -380,7 +389,6 @@ function refreshCopyButtons(list){
   selectedIssue.disabled=!selectedIssueText;
   selectedIssue.textContent='Copy Issue \u00b7 '+hub;
   selectedIssue.onclick=()=>void copyText(selectedIssueText,hub+' issues');
-  $('draft-body').textContent=draft||'No matching issues.';
   const root=$('hub-copy-list');root.replaceChildren();
   if(lastCheck&&all){
     HUBS.forEach((name,i)=>{
@@ -534,6 +542,7 @@ function matchesIssueStatus(issue,filter){
     &&value===filter;
 }
 function renderIssues(){
+  positionIssueList();
   const hub=$('osd-hub-filter').value,mode=$('osd-state-filter').value,query=lower($('osd-search').value);
   const matches=issues.filter(x=>{
     if(!inScope(x.hub))return false;
