@@ -6,8 +6,7 @@
 
 (() => {
 
-  const RETURN_UPLOAD_URL =
-    'https://script.google.com/macros/s/AKfycbxY7l21PTMOo5PAOU3wLS7vXLqg24KExHvxtDUBEhfPK-LpnrcNndClr6eCqI1lKpSshw/exec';
+  const RETURN_UPLOAD_URL = window.ADPanelSettings.get().returnScript;
 
   const el = id => document.getElementById(id);
 
@@ -235,12 +234,12 @@
     if (uploading) return;
 
     if (
-      !RETURN_UPLOAD_URL ||
+      !window.ADPanelSettings.sheetId(window.ADPanelSettings.get().returnSheet) || !RETURN_UPLOAD_URL ||
       RETURN_UPLOAD_URL.includes('PASTE_YOUR')
     ) {
 
       setReturnMsg(
-        'Return Sheet Web App URL is not configured.',
+        'Configure the Return Sheet link and matching Apps Script Web App in main Settings.',
         'error'
       );
 

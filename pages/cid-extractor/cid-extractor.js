@@ -4,8 +4,7 @@
    CID EXTRACTOR & TRACKING SHEET AUTOMATION
 ========================================================= */
 
-const TRACKING_UPLOAD_URL =
-  'https://script.google.com/macros/s/AKfycbwI3t_4skwtWpGNm6WnMKQuB4fzCRjuSV9M_GBuzfPlMr88QWTz3Hz10zGGE6V8fMYW/exec';
+const TRACKING_UPLOAD_URL = window.ADPanelSettings.get().trackingScript;
 
 
 /* BANGLADESH CURRENT DATE */
@@ -143,12 +142,12 @@ async function uploadToTracking(type) {
   if (trackingUploading) return;
 
   if (
-    !TRACKING_UPLOAD_URL ||
+    !window.ADPanelSettings.sheetId(window.ADPanelSettings.get().trackingSheet) || !TRACKING_UPLOAD_URL ||
     TRACKING_UPLOAD_URL.includes('PASTE_YOUR')
   ) {
 
     setTrackingMsg(
-      'Tracking Sheet Web App URL is not configured.',
+      'Configure the Tracking Sheet link and matching Apps Script Web App in main Settings.',
       'error'
     );
 

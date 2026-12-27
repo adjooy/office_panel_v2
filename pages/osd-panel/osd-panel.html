@@ -7,8 +7,9 @@
 <link rel="stylesheet" href="osd-panel.css?v=20261203-osd-filter-overview-1">
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
+<script defer src="../../assets/js/panel-settings.js?v=20261227-sheet-settings"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261227-tab-session"></script>
+<script defer src="osd-panel.js?v=20261227-sheet-settings"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -52,10 +53,10 @@
 #cid-parts p{font-size:14px;line-height:1.5;margin:9px 0}
 </style></head><body><main class="page-content osd-page">
   <header class="page-head osd-head">
-    <div><span class="osd-eyebrow">MOULVIBAZAR · OPERATIONS</span>
+    <div><span class="osd-eyebrow" id="osd-workspace-hub">SYLHET · OPERATIONS</span>
       <h1 class="page-title">OSD Issue & Complaint Panel</h1>
       <p class="page-sub">Sylhet Division · 5 clusters · 24 hubs</p>
-      <a class="osd-sheet-link" href="https://docs.google.com/spreadsheets/d/1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4/edit" target="_blank" rel="noopener noreferrer">Open source OSD Google Sheet ↗</a>
+      <a class="osd-sheet-link" id="osd-source-link" hidden target="_blank" rel="noopener noreferrer">Open source OSD Google Sheet ↗</a>
     </div>
     <div class="osd-head-actions">
       <button id="osd-connect" type="button" class="btn btn-light">Connect Google Sheet</button>
@@ -98,7 +99,7 @@
   <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
     <div class="card osd-section">
       <div class="osd-section-head"><div><h2>Active Issues</h2>
-        <p>Pick is available for all 24 division hubs. Manual issue updates remain available for Barlekha.</p></div>
+        <p>Pick is available for all 24 division hubs. Manual issue updates remain available for your configured hub.</p></div>
         <span class="osd-count" id="osd-results-count">0 issues</span>
       </div>
       <div class="osd-filters">
@@ -162,10 +163,7 @@
   <details class="osd-settings" id="osd-settings">
     <summary>Google Connection Settings</summary>
     <div class="card osd-settings-content">
-      <p class="osd-hint">The OAuth Client ID from IP Call Verification is reused automatically when available. This panel uses the currently provided OSD sheet only.</p>
-      <label>Google OAuth Web Client ID<input id="osd-client-id" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
-      <button id="osd-save-settings" class="btn btn-light" type="button">Save Client ID</button>
-      <p id="osd-settings-feedback" role="status"></p>
+      <p class="osd-hint">Your OSD Sheet, optional staff directory, hub and Google OAuth Client ID are set in main Settings.</p><a class="btn btn-light" href="../../index.html#page=pages%2Fsettings%2Fsettings.html" target="_top">Open Settings</a>
     </div>
   </details>
 </main></body></html>

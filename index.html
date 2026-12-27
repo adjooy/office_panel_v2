@@ -14,6 +14,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
 <script src="assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
+<script src="assets/js/panel-settings.js?v=20261227-sheet-settings"></script>
 
 
 </head>
@@ -122,6 +123,10 @@
           <span class="tool-icon" aria-hidden="true">◇</span>
           <span class="tool-label">OSD Issue Panel</span>
         </button>
+        <button type="button" class="dash-tool" data-open="pages/ip-call-verification/ip-call-verification.html">
+          <span class="tool-icon" aria-hidden="true">☎</span>
+          <span class="tool-label">IP Call Verification</span>
+        </button>
         <button type="button" class="dash-tool" data-open="pages/return-hold-verification/return-hold-verification.html">
           <span class="tool-icon" aria-hidden="true">≡</span>
           <span class="tool-label">Backlogs Analysis</span>
@@ -159,8 +164,12 @@
         </button>
         </div>
       </details>
+      <button type="button" class="dash-tool" data-open="pages/settings/settings.html">
+        <span class="tool-icon" aria-hidden="true">⚙</span>
+        <span class="tool-label">Settings</span>
+      </button>
     </nav>
-    <div class="sidebar-hub"><span aria-hidden="true"></span>Moulvibazar-Barlekha</div>
+    <div class="sidebar-hub"><span aria-hidden="true"></span><div id="configuredHubName">Set workspace in Settings</div></div>
   </aside>
 
   <div class="mobile-menu-overlay" id="mobileMenuOverlay" aria-hidden="true"></div>
@@ -180,7 +189,7 @@
       <div class="workspace">
         <header class="workspace-welcome">
           <div>
-            <p class="workspace-label">Moulvibazar-Barlekha Hub</p>
+            <p class="workspace-label" id="configuredWorkspaceLabel">Operations Workspace</p>
             <h1 id="workspaceGreeting">Welcome back!</h1>
           </div>
           <div class="workspace-time">
@@ -1367,11 +1376,19 @@ const Auth = (() => {
 
   /* AUTH STATE */
 
+  function updateWorkspaceSettingsLabel(){
+    const hub=window.ADPanelSettings.get().hub;
+    document.getElementById('configuredHubName').textContent=hub||'Set workspace in Settings';
+    document.getElementById('configuredWorkspaceLabel').textContent=hub?hub+' Hub':'Operations Workspace';
+  }
+  window.addEventListener('adjoy-sheet-settings-updated',updateWorkspaceSettingsLabel);
   fbAuth.onAuthStateChanged(user => {
 
     // Keep the saved Google session bound to the signed-in panel account.
     // Logout (including Firebase cross-tab sign-out) clears tokens immediately.
     window.ADGoogleSheetsAuth?.setOwner(user?.uid||null);
+    window.ADPanelSettings.setOwner(user?.uid||null);
+    updateWorkspaceSettingsLabel();
 
     document.getElementById(
       'bootLoading'
@@ -1499,7 +1516,7 @@ function initPanel() {
           // Versioned URL prevents older mobile browser caches from
           // serving the previous COD multi-card HTML/JS.
           if (page === 'pages/attendance/attendance.html') {
-            target.searchParams.set('v', '20261227-tab-session');
+            target.searchParams.set('v', '20261227-sheet-settings');
           }
           if (page === 'pages/cod-collection/cod-collection.html') {
             target.searchParams.set('v', '20261207-agent-jpg-handover-1');
@@ -1507,14 +1524,14 @@ function initPanel() {
           if (page === 'pages/rider-km-tracker/rider-km-tracker.html') {
             target.searchParams.set('v', '20261126-km-edit-scroll-1');
           }
-          if (page === 'pages/parcel-panel/parcel-panel.html') {
-            target.searchParams.set('v', '20261227-assign-sheet');
+          if (page === 'pages/parcel-panel/parcel-panel.html'||page === 'pages/cid-extractor/cid-extractor.html'||page === 'pages/settings/settings.html') {
+            target.searchParams.set('v', '20261227-sheet-settings');
           }
           if (page === 'pages/return-hold-verification/return-hold-verification.html') {
             target.searchParams.set('v', '20261203-shared-csv-1');
           }
-          if (page === 'pages/osd-panel/osd-panel.html') {
-            target.searchParams.set('v', '20261227-tab-session');
+          if (page === 'pages/osd-panel/osd-panel.html'||page === 'pages/ip-call-verification/ip-call-verification.html') {
+            target.searchParams.set('v', '20261227-sheet-settings');
           }
           target.searchParams.set('theme', '20261210');
           return target.href;

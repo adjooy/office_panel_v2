@@ -9,13 +9,14 @@
   <link rel="stylesheet" href="attendance.css?v=3">
   <script defer src="https://accounts.google.com/gsi/client"></script>
   <script defer src="../../assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
-  <script defer src="attendance.js?v=20261216-dual-save"></script>
+<script defer src="../../assets/js/panel-settings.js?v=20261227-sheet-settings"></script>
+  <script defer src="attendance.js?v=20261227-sheet-settings"></script>
 </head>
 <body class="attendance-body">
   <main class="page-content attendance-page">
     <header class="attendance-header">
       <div>
-        <p>Moulvibazar-Barlekha</p>
+        <p id="attendance-hub">Workspace</p>
         <h1>DA Attendance</h1>
       </div>
       <div class="attendance-actions">
@@ -26,17 +27,7 @@
 
     <details id="settings" class="attendance-panel attendance-settings">
       <summary>Assign Sheet Settings</summary>
-      <form id="settings-form">
-        <div>
-          <label for="sheet-link">Assign Sheet URL</label>
-          <input id="sheet-link" type="url" required placeholder="https://docs.google.com/spreadsheets/d/…">
-        </div>
-        <div>
-          <label for="client-id">Google OAuth Client ID</label>
-          <input id="client-id" type="text" required autocomplete="off" spellcheck="false">
-        </div>
-        <button type="submit" class="btn btn-primary">Save Settings</button>
-      </form>
+      <div id="settings-form"><p>Configure both attendance sheets, your hub and OAuth Client ID in the main Settings.</p><a class="btn btn-light" href="../../index.html#page=pages%2Fsettings%2Fsettings.html" target="_top">Open Settings</a></div>
     </details>
 
     <p id="feedback" role="status" aria-live="polite"></p>

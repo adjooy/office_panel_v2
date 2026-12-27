@@ -9,25 +9,21 @@
   <link rel="stylesheet" href="ip-call-verification.css?v=english-custom-reason">
   <script defer src="https://accounts.google.com/gsi/client"></script>
   <script defer src="../../assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
+<script defer src="../../assets/js/panel-settings.js?v=20261227-sheet-settings"></script>
   <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-  <script type="module" src="ip-call-verification.js?v=20261227-tab-session"></script>
+  <script type="module" src="ip-call-verification.js?v=20261227-sheet-settings"></script>
 </head>
 <body>
   <main class="page-content ip-page">
     <header class="page-head ip-header">
       <div>
         <h1 class="page-title">IP Call Verification</h1>
-        <p class="page-sub">Moulvibazar-Barlekha</p>
+        <p class="page-sub" id="ip-workspace-hub">Workspace</p>
       </div>
       <details id="sheet-settings">
         <summary>Google Sheet Settings</summary>
         <div class="card ip-settings">
-          <label for="sheet-link">IP Call Verification Sheet URL</label>
-          <input id="sheet-link" type="url" placeholder="https://docs.google.com/spreadsheets/d/…">
-          <label for="oauth-client">Google OAuth Client ID</label>
-          <input id="oauth-client" type="text" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
-          <button id="save-settings" class="btn btn-primary" type="button">Save Settings</button>
-          <p id="settings-feedback" role="status"></p>
+          <a class="btn btn-light" href="../../index.html#page=pages%2Fsettings%2Fsettings.html" target="_top">Open main Settings</a><p id="settings-feedback" role="status"></p>
         </div>
       </details>
     </header>

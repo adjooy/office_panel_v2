@@ -1,11 +1,11 @@
 (() => {
   'use strict';
 
-  const HUB = 'Moulvibazar-Barlekha';
+  const config=window.ADPanelSettings.get();
+  const HUB=config.hub;
   const TAB = 'Attendance';
-  const PAYROLL_SHEET_ID = '1M1FqMZdVZ8op-ai0ncn09iM0crWUWp7k3Hxs0sPhE9o';
+  const PAYROLL_SHEET_ID=window.ADPanelSettings.sheetId(config.payrollSheet);
   const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
-  const SETTINGS = 'daAttendanceSettings';
   const STATUS = ['Present', 'Absent', 'Off Day', 'Off Day Duty', 'Holiday', 'Holiday Duty', 'Leave', 'Unpaid Days'];
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DAY_MS = 86400000;
@@ -18,14 +18,8 @@
   const el = id => document.getElementById(id);
   const clean = value => String(value ?? '').trim();
 
-  function savedSettings(key) {
-    try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; }
-    catch { return {}; }
-  }
-
-  let settings = savedSettings(SETTINGS);
-  settings.clientId ||= savedSettings('osdPanelSettings:v1').clientId
-    || savedSettings('ipCallVerificationSettings').clientId || '';
+  const settings={sheetId:window.ADPanelSettings.sheetId(config.assignSheet),link:config.assignSheet,clientId:config.clientId};
+  const configured=()=>Boolean(HUB&&settings.sheetId&&PAYROLL_SHEET_ID&&settings.clientId);
   let sheet;
   let busy = false;
   const choices = new Map();
@@ -47,9 +41,6 @@
     return name;
   }
 
-  function spreadsheetId(link) {
-    return /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/.exec(link)?.[1];
-  }
 
   function feedback(message, error = false) {
     el('feedback').textContent = message;
@@ -57,12 +48,12 @@
   }
 
   function renderControls() {
-    const ready = auth.valid() && Boolean(settings.sheetId);
+    const ready = auth.valid() && configured();
     const serial = Number(el('date').value);
     const entries = el('entries');
     const edits = pendingEdits().length;
     const today = currentDay();
-    el('connect').disabled = busy || auth.pending || !settings.sheetId;
+    el('connect').disabled = busy || auth.pending || !configured();
     el('connect').textContent = auth.valid() ? 'Reconnect Google' : 'Connect Google Sheets';
     el('refresh').disabled = busy || !ready;
     el('date').disabled = busy || !sheet?.dates.size;
@@ -86,6 +77,7 @@
   });
 
   async function request(path, body, sheetId = settings.sheetId) {
+    if(!configured()||!sheetId)throw Error('Configure Hub, Assign Sheet, OSD Attendance Sheet and OAuth Client ID in main Settings.');
     const label = sheetId === PAYROLL_SHEET_ID ? 'OSD Attendance sheet' : 'Assign Sheet';
     const token = auth.token();
     if (!token) throw Error('Google session expired. Reconnect Google.');
@@ -147,7 +139,7 @@
     const tabs = result.sheets.map(sheet => sheet.properties.title)
       .filter(title => title.startsWith('Attendance - ') && title.endsWith(' - ' + HUB))
       .map(title => "'" + title.replaceAll("'", "''") + "'");
-    if (!tabs.length) throw Error('No Barlekha attendance tabs found in the OSD Attendance sheet.');
+    if (!tabs.length) throw Error('No '+HUB+' attendance tabs found in the OSD Attendance sheet.');
     const headers = await readPayrollRanges(tabs.map(tab => tab + "!1:1"), "UNFORMATTED_VALUE");
     const targets = tabs.flatMap((tab, index) => {
       const header = headers[index][0] || [];
@@ -169,7 +161,7 @@
     return edits.map(edit => {
       const matches = riders.flatMap((row, index) => clean(row[0]).toUpperCase() === edit.id.toUpperCase()
         && clean(row[4]) === HUB ? [index] : []);
-      if (matches.length !== 1) throw Error(edit.id + " needs a unique Barlekha row in the OSD Attendance sheet.");
+      if (matches.length !== 1) throw Error(edit.id + " needs a unique "+HUB+" row in the OSD Attendance sheet.");
       if (!allowed.has(edit.status)) throw Error(edit.status + " is not an allowed OSD Attendance status.");
       const index = matches[0];
       const current = clean(statuses[index]?.[0]);
@@ -422,23 +414,6 @@
     feedback(`Verified ${edits.length} attendance entries in both sheets.`);
   }
 
-  el('settings-form').addEventListener('submit', event => {
-    event.preventDefault();
-    const link = el('sheet-link').value.trim();
-    const clientId = el('client-id').value.trim();
-    const sheetId = spreadsheetId(link);
-    if (!sheetId || !/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId)) {
-      feedback('Enter a Google Sheet URL and a valid Web OAuth Client ID.', true);
-      return;
-    }
-    settings = { sheetId, link, clientId };
-    try { localStorage.setItem(SETTINGS, JSON.stringify(settings)); } catch {}
-    showSheet(null);
-    el('settings').open = false;
-    if (auth.valid()) void run(loadSheet);
-    else feedback('Settings saved. Connect Google Sheets to continue.');
-  });
-
   el('connect').addEventListener('click', () => void run(async () => {
     feedback('Connecting to Google…');
     if (!await auth.connect({ force: true })) throw Error(auth.error || 'Google authorization did not finish.');
@@ -454,9 +429,9 @@
   el('rider').addEventListener('change', renderHistory);
   el('history-filter').addEventListener('change', renderHistory);
 
-  el('settings').open = !settings.sheetId || !settings.clientId;
-  el('sheet-link').value = settings.link || '';
-  el('client-id').value = settings.clientId;
+  el('attendance-hub').textContent=HUB||'Configure hub in Settings';
+  el('settings').open=!configured();
   renderControls();
-  if (settings.sheetId && auth.valid()) void run(loadSheet);
+  if(configured()&&auth.valid())void run(loadSheet);
+  else if(!configured())feedback('Set Hub, Assign Sheet, OSD Attendance Sheet and Google OAuth Client ID in main Settings.',true);
 })();

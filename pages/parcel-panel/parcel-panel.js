@@ -1,8 +1,7 @@
 
 /* AD JOY PANEL — Parcel & Cash Management */
 
-const SHEET_UPLOAD_URL =
-  'https://script.google.com/macros/s/AKfycbzShlBOFAHx8YVZrWay1lgTJjL1SU8ENedplPmok0W9izXonJPXjhmaUYTNq06MpfuZfw/exec';
+const SHEET_UPLOAD_URL = window.ADPanelSettings.get().assignScript;
 
 function sheetTabName(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
@@ -763,12 +762,12 @@ function setUploadMsg(text, type) {
 async function uploadToSheet() {
 
   if (
-    !SHEET_UPLOAD_URL ||
+    !window.ADPanelSettings.sheetId(window.ADPanelSettings.get().assignSheet) || !SHEET_UPLOAD_URL ||
     SHEET_UPLOAD_URL.includes('PASTE_YOUR')
   ) {
 
     setUploadMsg(
-      'Apps Script URL এখনো বসানো হয়নি।',
+      'Configure the Assign Sheet link and matching Apps Script Web App in main Settings.',
       'error'
     );
 

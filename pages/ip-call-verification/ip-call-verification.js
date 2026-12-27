@@ -1,9 +1,9 @@
-const hub = 'Moulvibazar-Barlekha';
-const gid = 1487183218;
-const inCharge = 'Joy Kanto Dey';
+const config=window.ADPanelSettings.get();
+const hub=config.hub;
+let gid=null;
+const inCharge=config.inCharge;
 const validity = 'Valid';
 const scope = 'https://www.googleapis.com/auth/spreadsheets';
-const configKey = 'ipCallVerificationSettings';
 const sheetFields = encodeURIComponent('sheets(properties(sheetId,title,gridProperties(rowCount)))');
 const headers = ['Hub Name', 'Date', 'Consignment ID', 'Order Status', 'Customer Namber', 'In-Charge Name',
   'Remarks', 'IP Call Link', 'Validity'];
@@ -51,12 +51,7 @@ const connectButton = el('connect');
 const submitButton = el('submit');
 const savedRowLink = el('saved-row');
 
-let settings = {};
-try {
-  settings = JSON.parse(localStorage.getItem(configKey) || '{}') || {};
-} catch {
-  // The panel also works with settings held in the current page session.
-}
+const settings={link:config.ipSheet,clientId:config.clientId};
 let csvRows = [];
 let csvName = '';
 let csvDatabase;
@@ -356,13 +351,10 @@ function lookup() {
   else lookupByMobile();
 }
 
-function spreadsheetId(link) {
-  return /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/.exec(link.trim())?.[1] || '';
-}
+function spreadsheetId(link) { return window.ADPanelSettings.sheetId(link); }
 
 function configured() {
-  return /^\d[\w-]*\.apps\.googleusercontent\.com$/.test(settings.clientId ?? '') &&
-    Boolean(spreadsheetId(settings.link ?? ''));
+  return Boolean(hub&&inCharge&&settings.clientId&&window.ADPanelSettings.sheetId(settings.link));
 }
 
 function connected() {
@@ -375,7 +367,7 @@ function selectedReason() {
 
 function renderButtons() {
   for (const node of [el('parcel-csv'), ...Object.values(columns), mobileInput, cidInput, cidChoice,
-    statusInput, reasonInput, el('save-settings')]) {
+    statusInput, reasonInput]) {
     node.disabled = saving;
   }
   const isCustom = reasonInput.value === 'custom';
@@ -392,15 +384,17 @@ function renderButtons() {
 async function verifyConnectedSheet() {
   const id = spreadsheetId(settings.link);
   const meta = await sheetsRequest(id, `?fields=${sheetFields}`);
-  if (!barlekhaTab(meta)) throw new Error('The Moulvibazar-Barlekha tab was not found in this spreadsheet.');
+  const tab=hubTab(meta);
+  if(!tab)throw new Error('The '+hub+' tab was not found in this spreadsheet.');
+  gid=tab.sheetId;
   verifiedSheet = true;
-  feedback('save-feedback', 'Connected to the Moulvibazar-Barlekha tab.', 'success');
+  feedback('save-feedback', 'Connected to the '+hub+' tab.', 'success');
   renderButtons();
 }
 function connect() {
   if (!configured()) {
     el('sheet-settings').open = true;
-    feedback('settings-feedback', 'Save the Google Sheet URL and OAuth Client ID.', 'error');
+    feedback('settings-feedback', 'Set IP Call Verification Sheet, hub, in-charge name and OAuth Client ID in main Settings.', 'error');
     return;
   }
   feedback('save-feedback', 'Connecting to Google Sheet…');
@@ -470,22 +464,23 @@ function dhakaDateSerial() {
   return Date.UTC(part('year'), part('month') - 1, part('day')) / 86400000 + 25569;
 }
 
-function barlekhaTab(meta) {
-  return meta.sheets?.map(item => item.properties).find(sheet => sheet.sheetId === gid && sheet.title === hub);
+function hubTab(meta) {
+  return meta.sheets?.map(item => item.properties).find(sheet => sheet.title === hub);
 }
 
 async function saveEntry(id, entry) {
-  const sheetRange = range => `ranges=${encodeURIComponent(`'${hub}'!${range}`)}`;
+  const tab="'"+hub.replaceAll("'","''")+"'";
+  const sheetRange = range => `ranges=${encodeURIComponent(`${tab}!${range}`)}`;
   const [meta, values] = await Promise.all([
     sheetsRequest(id, `?fields=${sheetFields}`),
     sheetsRequest(id, `/values:batchGet?${sheetRange('A1:I1')}&${sheetRange('B2:C')}&${sheetRange('D2:G')}&valueRenderOption=UNFORMATTED_VALUE`)
   ]);
-  const sheet = barlekhaTab(meta);
+  const sheet = hubTab(meta);
   const header = values.valueRanges?.[0]?.values?.[0] ?? [];
   const automaticCells = values.valueRanges?.[1]?.values ?? [];
   const rows = values.valueRanges?.[2]?.values ?? [];
-  if (!sheet || !headers.every((name, index) => header[index] === name)) {
-    throw new Error('The Barlekha tab or its column headers do not match. Check the sheet URL.');
+  if (!sheet || sheet.sheetId!==gid || !headers.every((name, index) => header[index] === name)) {
+    throw new Error('The configured hub tab or its column headers do not match. Reconnect and check the sheet URL.');
   }
   const day = dhakaDateSerial();
   const duplicate = rows.findIndex(([, mobile, name, reason], index) => {
@@ -499,15 +494,15 @@ async function saveEntry(id, entry) {
   const lastUsed = rows.findLastIndex(([status, mobile, , reason]) => status || mobile || reason);
   const row = lastUsed + 3;
   if (row > sheet.gridProperties.rowCount) {
-    throw new Error('The Barlekha tab needs an empty row after the last entry.');
+    throw new Error('The configured hub tab needs an empty row after the last entry.');
   }
 
   await sheetsRequest(id, '/values:batchUpdate', {
     valueInputOption: 'RAW',
     data: [
-      { range: `'${hub}'!A${row}`, values: [[hub]] },
-      { range: `'${hub}'!D${row}:G${row}`, values: [[entry.status, entry.mobile, inCharge, entry.reason]] },
-      { range: `'${hub}'!I${row}`, values: [[validity]] }
+      { range: `${tab}!A${row}`, values: [[hub]] },
+      { range: `${tab}!D${row}:G${row}`, values: [[entry.status, entry.mobile, inCharge, entry.reason]] },
+      { range: `${tab}!I${row}`, values: [[validity]] }
     ]
   });
   return { row, duplicate: false };
@@ -542,29 +537,8 @@ async function submit(event) {
   }
 }
 
-el('sheet-link').value = settings.link ?? '';
-el('oauth-client').value = settings.clientId ?? '';
-el('save-settings').addEventListener('click', () => {
-  if (googleSession.pending) return;
-  const previous = settings;
-  settings = { link: el('sheet-link').value.trim(), clientId: el('oauth-client').value.trim() };
-  if (!configured()) {
-    settings = previous;
-    feedback('settings-feedback', 'Enter a valid Google Sheet URL and Web OAuth Client ID.', 'error');
-    return;
-  }
-  try {
-    localStorage.setItem(configKey, JSON.stringify(settings));
-    feedback('settings-feedback', 'Settings saved.', 'success');
-    el('sheet-settings').open = false;
-  } catch {
-    feedback('settings-feedback', 'Settings are available until this page is closed.');
-  }
-  verifiedSheet = false;
-  savedRowLink.hidden = true;
-  feedback('save-feedback');
-  renderButtons();
-});
+el('ip-workspace-hub').textContent=hub||'Configure your hub in Settings';
+if(!configured()){el('sheet-settings').open=true;feedback('settings-feedback','Set IP Call Verification Sheet, hub, in-charge name and OAuth Client ID in main Settings.','error');}
 el('parcel-csv').addEventListener('change', event => readFile(event.target.files[0]));
 for (const select of Object.values(columns)) select.addEventListener('change', () => {
   indexParcels();

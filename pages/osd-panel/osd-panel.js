@@ -1,11 +1,12 @@
 /* OSD Division - Sylhet · safe browser-only Google Sheets client.
-   Picks issues for all 24 division hubs. Complaints remain available for the original six hubs; Barlekha has manual issue updates. */
-const SHEET_ID='1sDDQvHBdTW3wrG8QApf8bVXzXNxWr1wlEZpznskD_d4';
-const OWN='Moulvibazar-Barlekha';
-const HUBS=[OWN,'Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
-const COMPLAINT_HUBS=HUBS.slice();
+   Picks issues for all 24 division hubs. Complaints remain available for the original six hubs and your configured hub; your configured hub has manual issue updates. */
+const config=window.ADPanelSettings.get();
+const SHEET_ID=window.ADPanelSettings.sheetId(config.osdSheet);
+const DIRECTORY_ID=window.ADPanelSettings.sheetId(config.directorySheet);
+const HUBS=['Moulvibazar-Barlekha','Maulvibazar-Sadar','Moulvibazar-Rajnagar','Moulvibazar-Kulaura','Moulvibazar-Sreemangal','Moulvibazar-Kamalganj'];
+const MOULVIBAZAR_HUBS=HUBS.slice();
 const clusters={
-  Moulvibazar:COMPLAINT_HUBS,
+  Moulvibazar:MOULVIBAZAR_HUBS,
   Sylhet:['Beanibazar','Gowainghat','Jaintiapur','Kanaighat','Sadar'].map(h=>'Sylhet-'+h),
   Surma:['Bishwanath','Dakshin Surma','Fenchuganj','Golapganj','Osmaninagar'].map(h=>'Sylhet-'+h),
   Habiganj:['Chunarughat','Madhabpur','Nabiganj','Sadar'].map(h=>'Habiganj-'+h),
@@ -15,7 +16,7 @@ HUBS.splice(0,HUBS.length,...Object.values(clusters).flat());
 let scope='Division',owners=new Map(),people=new Map(),draft='',issueDraft='';
 const inScope=i=>scope==='Division'||clusters[scope].includes(HUBS[i]);
 const clusterOf=i=>Object.keys(clusters).find(c=>clusters[c].includes(HUBS[i]));
-const ACTIVE_ID=2010372462, OPS_ID=897493425;
+let ACTIVE_ID=null, OPS_ID=null,structureReady=false;
 const STATUSES=['Pending','In progress','Completed','Not possible','Critical issue'];
 const FINAL_RESPONSES=['Delivered','Return','Paid Return','Price Change','Partial','Exchange'];
 const VALIDATIONS=['Valid','Invalid','Duplicate','No proper info'];
@@ -27,15 +28,20 @@ const key=v=>lower(v).replace(/[^a-z0-9]/g,'');
 const cidKey=v=>trim(v).toUpperCase();
 const hubKey=v=>lower(v).replace(/^maulvibazar/,'moulvibazar').replace(/\s+/g,'');
 const hubIndex=v=>HUBS.findIndex(h=>hubKey(h)===hubKey(v));
+const OWN=HUBS[hubIndex(config.hub)]||'';
+const COMPLAINT_HUBS=[...new Set([...MOULVIBAZAR_HUBS,...(OWN?[OWN]:[])])];
 const canPick=issue=>Number.isInteger(issue.hub)&&issue.hub>=0&&issue.hub<HUBS.length;
 const node=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n};
 const notify=(id,value='',tone='')=>{const n=$(id);n.textContent=value;n.dataset.tone=tone};
-const settings=(()=>{try{return JSON.parse(localStorage.getItem('osdPanelSettings:v1')||'{}')||{}}catch{return {}}})();
-if(!settings.clientId){try{settings.clientId=JSON.parse(localStorage.getItem('ipCallVerificationSettings')||'{}')?.clientId||''}catch{}}
-$('osd-client-id').value=settings.clientId||'';
+const settings={clientId:config.clientId};
+const configured=()=>Boolean(SHEET_ID&&settings.clientId&&OWN);
+$('osd-workspace-hub').textContent=OWN||'Configure your Sylhet Division hub';
+const sourceLink=$('osd-source-link');
+sourceLink.hidden=!SHEET_ID;
+if(SHEET_ID)sourceLink.href='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/edit';
 let busy=false,issues=[],lastCheck=0;
 const auth=window.ADGoogleSheetsAuth.create({
-  clientId:()=>trim($('osd-client-id').value||settings.clientId),
+  clientId:()=>settings.clientId,
   scope:SCOPE,
   onChange:state=>{
     controls();
@@ -50,28 +56,19 @@ function controls(){
   $('osd-copy-scope').disabled=busy||!lastCheck||!draft;
   $('osd-copy-all-issues').disabled=busy||!lastCheck||!issueDraft;
   $('cid-parts').inert=busy;
-  $('osd-connect').disabled=busy||auth.pending;
+  $('osd-connect').disabled=busy||auth.pending||!configured();
   $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
-  $('osd-check').disabled=busy||auth.pending||!connected();
+  $('osd-check').disabled=busy||auth.pending||!connected()||!structureReady;
   $('osd-check').textContent=busy?'Working…':'↻ Check Now';
-  $('osd-submit-complaint').disabled=busy||!connected()||!categoryMap.size;
+  $('osd-submit-complaint').disabled=busy||!connected()||!structureReady||!categoryMap.size;
   for(const button of $('osd-issues').querySelectorAll('.osd-pick-other'))
     button.disabled=busy||!connected();
 }
 function message(text,tone=''){
   notify('osd-connection',text,tone);
 }
-function settingsSave(){
-  const id=trim($('osd-client-id').value);
-  if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(id)){
-    notify('osd-settings-feedback','Enter a valid Web OAuth Client ID.','error');return;
-  }
-  settings.clientId=id;
-  try{localStorage.setItem('osdPanelSettings:v1',JSON.stringify({clientId:id}))}catch{}
-  notify('osd-settings-feedback','Saved Google OAuth Client ID in this browser.','success');controls();
-}
-$('osd-save-settings').addEventListener('click',settingsSave);
 async function api(path,body=null,method='GET',sheetId=SHEET_ID){
+  if(!configured()||!sheetId)throw new Error('Configure OSD Sheet, hub and Google OAuth Client ID in main Settings.');
   if(!connected())throw new Error('Google session expired. Connect again.');
   const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+sheetId+path,{
     method,headers:{Authorization:'Bearer '+auth.token(),...(body?{'Content-Type':'application/json'}:{})},
@@ -89,8 +86,9 @@ async function getValues(sheet,range){
 async function verifyStructure(){
   const result=await api('?fields='+encodeURIComponent('sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))'));
   const tabs=new Map((result.sheets||[]).map(s=>[s.properties.title,s.properties]));
-  for(const [name,id] of [['Active',ACTIVE_ID],['Ops Issues',OPS_ID]]){
-    if(tabs.get(name)?.sheetId!==id)throw new Error(name+' tab is missing or its identity changed.');
+  structureReady=false;
+  for(const name of ['Active','Ops Issues','Ops Lists']){
+    if(!tabs.has(name))throw new Error(name+' tab is missing from the configured OSD Sheet.');
   }
   opsGridRows=tabs.get('Ops Issues').gridProperties?.rowCount||5000;
   const [a,o]=await Promise.all([getValues('Active','A1:AB1'),getValues('Ops Issues','A1:H1')]);
@@ -98,6 +96,9 @@ async function verifyStructure(){
     if(trim(a[0]?.[col])!==header)throw new Error('Active header changed: '+header);
   for(const [col,header] of [[2,'Consignment ID'],[3,'Merchant Name'],[4,'Issue Category'],[5,'Issue Sub Category'],[6,'HUB Feedback'],[7,'HUB Name']])
     if(trim(o[0]?.[col])!==header)throw new Error('Ops Issues header changed: '+header);
+  ACTIVE_ID=tabs.get('Active').sheetId;
+  OPS_ID=tabs.get('Ops Issues').sheetId;
+  structureReady=true;
   return tabs;
 }
 async function loadCategories(){
@@ -128,10 +129,9 @@ async function finishGoogleConnection(){
   await checkNow();
 }
 function connect(){
-  const clientId=trim($('osd-client-id').value||settings.clientId);
-  if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId)){
+  if(!configured()){
     $('osd-settings').open=true;
-    notify('osd-settings-feedback','Use the Google OAuth Web Client ID from IP Call Verification.','error');
+    message('Configure your OSD Sheet, Sylhet Division hub and Google OAuth Client ID in main Settings.','error');
     return;
   }
   message('Connecting to Google…');
@@ -144,8 +144,11 @@ function connect(){
   }).catch(err=>message(err.message,'error'));
 }
 function restoreGoogleSession(){
-  const clientId=trim($('osd-client-id').value||settings.clientId);
-  if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId))return;
+  if(!configured()){
+    $('osd-settings').open=true;
+    message('Configure your OSD Sheet, Sylhet Division hub and Google OAuth Client ID in main Settings.','error');
+    return;
+  }
   // Same-tab refresh and dashboard navigation reuse an unexpired session token.
   // Expiry, revoked access or blocked storage may require a user gesture.
   void auth.connect({interactive:false}).then(async ok=>{
@@ -306,7 +309,8 @@ function readRoster(cols){
 async function loadRoster(){
   const query=new URLSearchParams();
   for(const col of ['C','E','L','N'])query.append('ranges',"'In-charge Data (All)'!"+col+'1:'+col);
-  const response=await api('/values:batchGet?'+query,null,'GET','1X_NuAi2TcyaNGcu-Fpbvw3xlV4m22_yx52cMau8_dBs');
+  if(!DIRECTORY_ID)return new Map();
+  const response=await api('/values:batchGet?'+query,null,'GET',DIRECTORY_ID);
   return readRoster(response.valueRanges.map(r=>r.values||[]));
 }
 function setRoster(names){
@@ -507,7 +511,7 @@ function renderSummary(){
     const group=issues.filter(row=>row.hub===i);
     const shown=group.filter(row=>matchesIssueStatus(row,mode)).length;
     const fresh=group.filter(row=>row.newIssue).length;
-    const card=node('button','','osd-hub-card'+(i===0?' osd-own':''));
+    const card=node('button','','osd-hub-card'+(HUBS[i]===OWN?' osd-own':''));
     card.type='button';
     card.append(node('strong',hub),node('small',clusterOf(i)+' · '+(owners.get(i)||'Choose in-charge')),
       node('span',String(shown),'osd-hub-new'),
@@ -548,7 +552,7 @@ function renderIssues(){
     out.append(node('p',lastCheck?'No issues match this filter.':'Connect and click Check Now to load issues.','osd-empty'));return;
   }
   for(const x of matches){
-    const r=x.data,ours=x.hub===0;
+    const r=x.data,ours=HUBS[x.hub]===OWN;
     const card=node('article','','osd-issue'+(x.newIssue?' is-new':'')+(ours?' is-own':''));
     const top=node('div','','osd-issue-top');
     top.append(node('strong',x.cid),node('small',clusterOf(x.hub)+' · '+(owners.get(x.hub)||'Hub in-charge')));
@@ -588,8 +592,9 @@ async function readActiveIssue(issue){
   return latest;
 }
 async function writeActiveIssue(issue,changes){
+  if(!structureReady||ACTIVE_ID===null)throw Error('Verify the configured OSD Sheet first.');
   if(!canPick(issue))throw Error("Unknown hub");
-  // Non-Barlekha hubs may only use the existing Pick action, not manual response edits.
+  // Other hubs may only use the existing Pick action, not manual response edits.
   if(HUBS[issue.hub]!==OWN&&(Object.keys(changes).length!==2||changes[16]!=='Hub Informed'||changes[26]!=='In progress'))
     throw Error("Only Pick is available for this hub");
   await api(':batchUpdate',{requests:Object.entries(changes).map(([column,value])=>({
@@ -691,7 +696,7 @@ function issueEditor(issue){
   return section;
 }
 async function checkNow(){
-  if(busy||!connected()){message('Connect Google Sheet first.','error');return;}
+  if(busy||!connected()||!structureReady){message('Connect and verify the configured OSD Sheet first.','error');return;}
   busy=true;controls();
   try{
     const meta=await api('?fields='+encodeURIComponent('sheets(properties(sheetId,title,gridProperties(rowCount)))'));
@@ -893,7 +898,7 @@ function sheetRowLink(row){
 }
 async function submitComplaint(event){
   event.preventDefault();
-  if(busy||!connected()){notify('osd-complaint-feedback','Connect Google Sheet first.','error');return;}
+  if(busy||!connected()||!structureReady){notify('osd-complaint-feedback','Connect and verify the configured OSD Sheet first.','error');return;}
   const cid=cidKey($('osd-cid').value),merchant=trim($('osd-merchant').value);
   const category=$('osd-category').value,sub=$('osd-subcategory').value;
   const feedback=trim($('osd-feedback').value),hub=$('osd-own-hub').value;
