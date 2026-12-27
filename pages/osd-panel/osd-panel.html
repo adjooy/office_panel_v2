@@ -8,7 +8,7 @@
 <script defer src="https://accounts.google.com/gsi/client"></script>
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261203-osd-filter-overview-1"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261227-division-pick"></script>
+<script defer src="osd-panel.js?v=20261227-copy-all-issues"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -69,8 +69,9 @@
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" id="osd-copy-division" class="btn btn-primary" disabled>Copy Overview Image</button>
         <button type="button" id="osd-copy-scope" class="btn btn-primary" disabled>Copy all CIDs</button>
+        <button type="button" id="osd-copy-all-issues" class="btn btn-primary" disabled>Copy All Issues</button>
         <span id="osd-last-check" class="osd-time">Check Now to read live data</span></div></div>
-    <p id="osd-export-scope" style="font-weight:600;margin:10px 0">Both buttons use the selected division, cluster or hub and current filters.</p>
+    <p id="osd-export-scope" style="font-weight:600;margin:10px 0">Copy buttons use the selected division, cluster or hub and current filters.</p>
     <section id="cid-parts" hidden>
       <div id="cid-parts-head"><strong id="cid-parts-title">WhatsApp</strong>
         <button class="btn btn-light" type="button" id="cid-txt">Download all CIDs (.txt)</button>

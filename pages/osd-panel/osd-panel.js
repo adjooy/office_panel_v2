@@ -12,7 +12,7 @@ const clusters={
   Sunamganj:['Chhatak','Derai','Jagannathpur','Sadar'].map(h=>'Sunamganj-'+h)
 };
 HUBS.splice(0,HUBS.length,...Object.values(clusters).flat());
-let scope='Division',owners=new Map(),people=new Map(),draft='';
+let scope='Division',owners=new Map(),people=new Map(),draft='',issueDraft='';
 const inScope=i=>scope==='Division'||clusters[scope].includes(HUBS[i]);
 const clusterOf=i=>Object.keys(clusters).find(c=>clusters[c].includes(HUBS[i]));
 const ACTIVE_ID=2010372462, OPS_ID=897493425;
@@ -48,6 +48,7 @@ const connected=()=>auth.valid();
 function controls(){
   $('osd-copy-division').disabled=busy||!lastCheck;
   $('osd-copy-scope').disabled=busy||!lastCheck||!draft;
+  $('osd-copy-all-issues').disabled=busy||!lastCheck||!issueDraft;
   $('cid-parts').inert=busy;
   $('osd-connect').disabled=busy||auth.pending;
   $('osd-connect').textContent=auth.pending?'Connecting…':connected()?'✓ Google Connected · Reconnect':'Connect Google Sheet';
@@ -207,6 +208,13 @@ function hubIssueText(items){
     return 'Hub: '+HUBS[issue.hub]+'\nCID: '+issue.cid+'\nIssue: '+detail;
   }).join('\n\n');
 }
+// Keep issues grouped by hub while preserving each issue's hub, CID and details.
+function scopedIssueText(list,hub){
+  return HUBS.map((name,i)=>{
+    if(!inScope(i)||(hub!=='all'&&i!==hubIndex(hub)))return '';
+    return hubIssueText(list.filter(issue=>issue.hub===i));
+  }).filter(Boolean).join('\n\n');
+}
 // These are conservative batch sizes, not WhatsApp limits.
 function cidParts(text){
   const parts=[];
@@ -349,6 +357,7 @@ function refreshCopyButtons(list){
   const filter=$('osd-state-filter');
   const label=filter.selectedOptions[0].textContent.trim()+(trim($('osd-search').value)?' · Search results':'');
   draft=lastCheck?scopedText(list,hub):'';
+  issueDraft=lastCheck?scopedIssueText(list,hub):'';
   renderCidParts(draft,area);
   $('osd-export-scope').textContent='Copying · '+area+' · '+label+' · '+(lastCheck?list.length+' issues':'Check Now to load');
   $('osd-division-report').hidden=!lastCheck;
@@ -358,6 +367,10 @@ function refreshCopyButtons(list){
   universal.disabled=busy||!draft;
   universal.title=area+' · '+label;
   universal.onclick=()=>{if(!busy&&draft)void copyText(draft,area,'osd-division-feedback')};
+  const allIssues=$('osd-copy-all-issues');
+  allIssues.disabled=busy||!lastCheck||!issueDraft;
+  allIssues.title=area+' · '+label;
+  allIssues.onclick=()=>{if(!busy&&lastCheck&&issueDraft)void copyText(issueDraft,area+' issues','osd-division-feedback')};
   selected.hidden=all;selected.disabled=all||!draft;
   selected.textContent='Copy CID · '+hub;
   selected.onclick=()=>void copyText(draft,hub);
