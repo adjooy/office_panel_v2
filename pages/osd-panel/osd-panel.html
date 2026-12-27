@@ -9,7 +9,7 @@
 <script defer src="../../assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
 <script defer src="../../assets/js/panel-settings.js?v=20261227-sheet-settings"></script>
 <script defer src="../../assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
-<script defer src="osd-panel.js?v=20261227-sheet-settings"></script>
+<script defer src="osd-panel.js?v=20261227-osd-direct-issues"></script>
 <script>
   window.__osdPanelBooted = false;
   window.addEventListener('error', function(e) {
@@ -65,7 +65,12 @@
     </div>
   </header>
 
-  <section class="card osd-section" aria-label="Issue filters and copy tools">
+  <nav class="osd-tabs" role="tablist" aria-label="OSD tools">
+    <button id="osd-tab-monitor" class="osd-tab is-active" role="tab" aria-controls="osd-panel-monitor" aria-selected="true" type="button">Issue Monitor</button>
+    <button id="osd-tab-complaint" class="osd-tab" role="tab" aria-controls="osd-panel-complaint" aria-selected="false" type="button">New Complaint</button>
+  </nav>
+
+  <section id="osd-filter-tools" class="card osd-section" aria-label="Issue filters and copy tools">
     <div class="osd-section-head">
       <div><h2>Issue filters</h2></div>
       <span class="osd-count" id="osd-results-count">0 issues</span>
@@ -91,10 +96,9 @@
         <span id="osd-copy-status" class="osd-copy-status" role="status" aria-live="polite"></span>
       </div>
       <p class="osd-explanation">Copy CID lists IDs only. Copy Issue copies the hub name, CID and issue details for one hub. Exports follow the selected area, issue status and search.</p>
-      <details id="division-preview"><summary>Preview CIDs by hub</summary><pre id="draft-body" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
   </section>
 
-  <section class="osd-summary-area">
+  <section id="osd-overview" class="osd-summary-area">
     <div class="osd-section-head"><div><h2>Division overview</h2><p id="osd-overview-status">Open issues without a Layer 1 response</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" id="osd-copy-division" class="btn btn-primary" disabled>Copy Overview Image</button>
@@ -119,11 +123,6 @@
       <div class="osd-empty">Connect Google Sheet, then click Check Now.</div>
     </div>
   </section>
-
-  <nav class="osd-tabs" role="tablist" aria-label="OSD tools">
-    <button id="osd-tab-monitor" class="osd-tab is-active" role="tab" aria-controls="osd-panel-monitor" aria-selected="true" type="button">Issue Monitor</button>
-    <button id="osd-tab-complaint" class="osd-tab" role="tab" aria-controls="osd-panel-complaint" aria-selected="false" type="button">New Complaint</button>
-  </nav>
 
   <section id="osd-panel-monitor" role="tabpanel" aria-labelledby="osd-tab-monitor" class="osd-panel">
     <div class="card osd-section">
