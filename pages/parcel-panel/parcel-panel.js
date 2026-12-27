@@ -113,7 +113,8 @@ function handleFile(file,fromShared=false,importedAt=null) {
 
   Papa.parse(file, {
     header: true,
-    skipEmptyLines: true,
+    skipEmptyLines: 'greedy',
+    transformHeader: header => header.trim(),
     encoding: 'UTF-8',
 
     complete: res => {

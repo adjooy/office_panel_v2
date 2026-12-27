@@ -110,8 +110,8 @@ function normalizeStatus(value) {
 }
 
 function parseCsv(raw) {
-  const source = raw.replace(/^\uFEFF/, '');
-  const firstLine = source.split(/\r?\n/, 1)[0].replace(/"(?:[^"]|"")*"/g, '');
+  const source = raw.replace(/^\uFEFF/, '').replace(/^(?:[ \t]*(?:\r\n|\n|\r))+/,'');
+  const firstLine = source.split(/\r\n|\r|\n/, 1)[0].replace(/"(?:[^"]|"")*"/g, '');
   const delimiter = [',', ';', '\t'].reduce((best, value) =>
     firstLine.split(value).length > firstLine.split(best).length ? value : best);
   const rows = [];

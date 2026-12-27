@@ -12,7 +12,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
+<script src="assets/js/shared-parcel-csv.js?v=20261227-csv-header-fix"></script>
 <script src="assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
 
 
@@ -1508,13 +1508,13 @@ function initPanel() {
             target.searchParams.set('v', '20261126-km-edit-scroll-1');
           }
           if (page === 'pages/parcel-panel/parcel-panel.html') {
-            target.searchParams.set('v', '20261227-assign-sheet');
+            target.searchParams.set('v', '20261227-csv-header-fix');
           }
           if (page === 'pages/return-hold-verification/return-hold-verification.html') {
-            target.searchParams.set('v', '20261203-shared-csv-1');
+            target.searchParams.set('v', '20261227-csv-header-fix');
           }
           if (page === 'pages/osd-panel/osd-panel.html') {
-            target.searchParams.set('v', '20261227-osd-direct-issues');
+            target.searchParams.set('v', '20261227-csv-header-fix');
           }
           target.searchParams.set('theme', '20261210');
           return target.href;
