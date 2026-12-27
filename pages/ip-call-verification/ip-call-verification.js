@@ -422,8 +422,8 @@ function connect() {
 }
 function restoreGoogleConnection() {
   if (!configured()) return;
-  // Reuse an unexpired access token from this same-origin dashboard session.
-  // On a full refresh, Google may still require a user-initiated login.
+  // Reuse an unexpired same-tab session token, even after refresh.
+  // Only expiry, revoked access or blocked storage may require reconnect.
   void googleSession.connect({ interactive: false }).then(async granted => {
     if (!granted) {
       verifiedSheet = false;

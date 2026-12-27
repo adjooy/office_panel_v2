@@ -1,39 +1,94 @@
 /* Shared Google Identity Services token handling for AD JOY PANEL.
- * Access tokens stay in same-origin page memory ONLY, never localStorage,
- * sessionStorage, cookies, URLs or GitHub. GIS can require a user gesture;
- * background renewal is best-effort and always falls back to Reconnect.
+ * Short-lived access tokens are cached in same-tab sessionStorage and page
+ * memory, never localStorage, cookies, URLs or GitHub. No refresh tokens are
+ * stored. Expired tokens are discarded; GIS may still require Reconnect.
  */
 (function(){
   'use strict';
   const KEY='__adJoySheetsAuthMemory_v1';
+  const PREFIX='adJoySheetsAuth:session:v1:';
+  const OWNER=PREFIX+'owner';
+  const GENERATION='__adJoySheetsAuthGeneration_v1';
+  const OWNER_MEMORY='__adJoySheetsAuthOwner_v1';
   const SAFETY_MS=15000;
   const RENEW_EARLY_MS=120000;
-  function sharedStore(){
-    let host=window;
+  function hostWindow(){
     try {
-      if(window.parent!==window&&window.parent.location.origin===window.location.origin)host=window.parent;
+      if(window.parent!==window&&window.parent.location.origin===window.location.origin)return window.parent;
     }catch{}
+    return window;
+  }
+  function sharedStore(){
+    const host=hostWindow();
     if(!host[KEY])Object.defineProperty(host,KEY,{value:new Map(),configurable:true});
     return host[KEY];
+  }
+  const generation=()=>hostWindow()[GENERATION]||0;
+  const storageKey=key=>PREFIX+'token:'+encodeURIComponent(key);
+  function remove(key){
+    sharedStore().delete(key);
+    try{hostWindow().sessionStorage.removeItem(storageKey(key));}catch{}
+  }
+  function usable(record){
+    return typeof record?.accessToken==='string'&&record.accessToken.length>0&&
+      Number.isFinite(record.expiresAt)&&record.expiresAt>Date.now()+SAFETY_MS;
+  }
+  function read(key){
+    const memory=sharedStore();
+    let record=memory.get(key);
+    if(!record){
+      try{record=JSON.parse(hostWindow().sessionStorage.getItem(storageKey(key))||'null');}catch{}
+    }
+    if(!usable(record)){remove(key);return null;}
+    memory.set(key,record);
+    return record;
+  }
+  function save(key,record){
+    sharedStore().set(key,record);
+    try{hostWindow().sessionStorage.setItem(storageKey(key),JSON.stringify(record));}catch{}
+  }
+  function clearAll(){
+    const host=hostWindow();
+    host[GENERATION]=generation()+1;
+    sharedStore().clear();
+    delete host[OWNER_MEMORY];
+    try{
+      const storage=host.sessionStorage;
+      for(let i=storage.length-1;i>=0;i--){
+        const key=storage.key(i);
+        if(key?.startsWith(PREFIX))storage.removeItem(key);
+      }
+    }catch{}
+  }
+  function setOwner(uid){
+    if(!uid){clearAll();return;}
+    const host=hostWindow();
+    let previous=host[OWNER_MEMORY];
+    try{previous=host.sessionStorage.getItem(OWNER)||previous;}catch{}
+    if(previous!==uid)clearAll();
+    host[OWNER_MEMORY]=uid;
+    try{host.sessionStorage.setItem(OWNER,uid);}catch{}
   }
   function create(options){
     if(!options||typeof options.clientId!=='function'||!options.scope)throw Error('Invalid Sheets auth options');
     let waiting=null,timer=null,autoFailed=false,lastError='',disposed=false;
     const clientId=()=>String(options.clientId()||'').trim();
     const storeKey=()=>clientId()+'|'+options.scope;
-    const stored=()=>sharedStore().get(storeKey());
-    const valid=()=>Boolean(stored()?.accessToken&&stored().expiresAt>Date.now()+SAFETY_MS);
-    const token=()=>valid()?stored().accessToken:null;
+    const createdGeneration=generation();
+    const current=()=>!disposed&&createdGeneration===generation();
+    const stored=()=>current()?read(storeKey()):null;
+    const valid=()=>Boolean(stored());
+    const token=()=>stored()?.accessToken||null;
     const notify=()=>{if(!disposed)options.onChange?.({connected:valid(),pending:Boolean(waiting),error:lastError});};
     function schedule(){
       if(timer!==null){window.clearTimeout(timer);timer=null;}
-      if(disposed||!valid())return;
+      if(!current()||!valid())return;
       const record=stored();
       const target=autoFailed?record.expiresAt-SAFETY_MS:record.expiresAt-RENEW_EARLY_MS;
       const ms=Math.max(1000,target-Date.now());
       timer=window.setTimeout(()=>{
         timer=null;
-        if(disposed)return;
+        if(!current())return;
         // A hidden tab may not renew. On return, the visibility handler checks expiry.
         if(document.visibilityState==='hidden')return;
         if(autoFailed){notify();return;}
@@ -41,16 +96,17 @@
       },ms);
     }
     function invalidate(){
-      sharedStore().delete(storeKey());
+      if(current())remove(storeKey());
       if(timer!==null){window.clearTimeout(timer);timer=null;}
       lastError='Access expired or revoked. Reconnect with Google.';
       notify();
     }
     function connect({interactive=true,force=false}={}){
-      if(disposed)return Promise.resolve(false);
+      if(!current())return Promise.resolve(false);
       if(valid()&&!force){lastError='';schedule();notify();return Promise.resolve(true);}
       if(waiting)return waiting;
       const id=clientId();
+      const key=storeKey();
       const oauth=window.google?.accounts?.oauth2;
       if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(id)){
         lastError='A valid Google OAuth Web Client ID is needed.';notify();return Promise.resolve(false);
@@ -87,6 +143,7 @@
           client_id:id,scope:options.scope,include_granted_scopes:false,
           callback:response=>{
             if(done)return;
+            if(!current()||storeKey()!==key){finish(false,'Session changed. Reconnect Google.');return;}
             if(!response?.access_token||
                (response.scope&&!response.scope.split(/\s+/).includes(options.scope))){
               finish(false,response?.error||'Google did not grant Sheets access.');return;
@@ -95,7 +152,7 @@
             if(!Number.isFinite(duration)||duration<=0){
               finish(false,'Google returned an invalid token duration.');return;
             }
-            sharedStore().set(storeKey(),{
+            save(key,{
               accessToken:response.access_token,
               expiresAt:Date.now()+duration*1000
             });
@@ -112,7 +169,7 @@
       return waiting||Promise.resolve(valid());
     }
     function onVisibility(){
-      if(disposed||document.visibilityState==='hidden')return;
+      if(!current()||document.visibilityState==='hidden')return;
       if(valid()&&stored().expiresAt-Date.now()<RENEW_EARLY_MS&&!autoFailed)
         void connect({interactive:false,force:true});
       else notify();
@@ -132,5 +189,5 @@
     return {valid,token,connect,invalidate,dispose,
       get error(){return lastError;},get pending(){return Boolean(waiting);}};
   }
-  window.ADGoogleSheetsAuth=Object.freeze({create});
+  window.ADGoogleSheetsAuth=Object.freeze({create,clearAll,setOwner});
 })();

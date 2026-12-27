@@ -13,6 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="assets/js/shared-parcel-csv.js?v=20261203-shared-csv-1"></script>
+<script src="assets/js/google-sheets-auth.js?v=20261227-tab-session"></script>
 
 
 </head>
@@ -1368,6 +1369,10 @@ const Auth = (() => {
 
   fbAuth.onAuthStateChanged(user => {
 
+    // Keep the saved Google session bound to the signed-in panel account.
+    // Logout (including Firebase cross-tab sign-out) clears tokens immediately.
+    window.ADGoogleSheetsAuth?.setOwner(user?.uid||null);
+
     document.getElementById(
       'bootLoading'
     ).classList.add('hidden');
@@ -1494,7 +1499,7 @@ function initPanel() {
           // Versioned URL prevents older mobile browser caches from
           // serving the previous COD multi-card HTML/JS.
           if (page === 'pages/attendance/attendance.html') {
-            target.searchParams.set('v', '20261216-dual-save');
+            target.searchParams.set('v', '20261227-tab-session');
           }
           if (page === 'pages/cod-collection/cod-collection.html') {
             target.searchParams.set('v', '20261207-agent-jpg-handover-1');
@@ -1509,7 +1514,7 @@ function initPanel() {
             target.searchParams.set('v', '20261203-shared-csv-1');
           }
           if (page === 'pages/osd-panel/osd-panel.html') {
-            target.searchParams.set('v', '20261227-copy-all-issues');
+            target.searchParams.set('v', '20261227-tab-session');
           }
           target.searchParams.set('theme', '20261210');
           return target.href;

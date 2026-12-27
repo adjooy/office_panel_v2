@@ -146,8 +146,8 @@ function connect(){
 function restoreGoogleSession(){
   const clientId=trim($('osd-client-id').value||settings.clientId);
   if(!/^\d[\w-]*\.apps\.googleusercontent\.com$/.test(clientId))return;
-  // Same-origin dashboard navigation reuses an unexpired memory-only token.
-  // After a full reload, GIS may require a real user gesture/popup.
+  // Same-tab refresh and dashboard navigation reuse an unexpired session token.
+  // Expiry, revoked access or blocked storage may require a user gesture.
   void auth.connect({interactive:false}).then(async ok=>{
     if(!ok){message('Google session needs your approval. Click Connect Google Sheet.','error');return;}
     try{await finishGoogleConnection();}
