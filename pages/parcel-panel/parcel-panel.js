@@ -2,7 +2,7 @@
 /* AD JOY PANEL — Parcel & Cash Management */
 
 const SHEET_UPLOAD_URL =
-  'https://script.google.com/macros/s/AKfycbzShlBOFAHx8YVZrWay1lgTJjL1SU8ENedplPmok0W9izXonJPXjhmaUYTNq06MpfuZfw/exec';
+  'https://script.google.com/macros/library/d/1tiQOo90cKBPjMkA_pY8y0NYWXGG3TZaZVEl-_jD2y3F7IwtDDAsVbioH/2';
 
 function sheetTabName(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
